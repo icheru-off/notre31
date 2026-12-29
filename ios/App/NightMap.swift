@@ -1,0 +1,176 @@
+import MapKit
+import SwiftUI
+
+/// Carte 3D qui suit la marche, avec métros, foule et tracé animés par-dessus.
+struct NightMap: View {
+    @Environment(Night.self) private var night
+    @Environment(\.scenePhase) private var phase
+    @State private var cam: MapCameraPosition = .camera(MapCamera(centerCoordinate: .init(latitude: 48.8703, longitude: 2.2975), distance: 5200, heading: 0, pitch: 0))
+    @State private var key = "", free = false, shown: CLLocationCoordinate2D?
+    @State private var fx = MapFX()
+
+    struct Pin: Identifiable { let id: String; let p: CLLocationCoordinate2D; let title: String; var symbol: String?; var line: String?; var color: Color = .or; var ink: Color = .or2; var big = false; var spot: Bool = false }
+
+    var body: some View {
+        MapReader { proxy in
+            Map(position: $cam, interactionModes: [.pan, .zoom, .pitch, .rotate]) {
+                if let g = night.geo {
+                    MapPolygon(coordinates: g.zone.map(\.coord)).foregroundStyle(Color.lanterne.opacity(0.15)).stroke(Color.lanterne, style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+                    ForEach(lines, id: \.self) { k in if let l = g.lines[k] { MapPolyline(coordinates: l.g.map(\.coord)).stroke(Color.line(l.line).opacity(0.75), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)) } }
+                    if let r = route, let c = g.routes[r]?.map(\.coord) { MapPolyline(coordinates: c).stroke(Color.nuit, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)); MapPolyline(coordinates: c).stroke(Color.or, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)) }
+                }
+                ForEach(pins) { p in Annotation(p.title, coordinate: p.p) { PinDot(pin: p) }.annotationTitles(p.title.isEmpty ? .hidden : .automatic) }
+                if let v = night.view, v.real || night.preview != nil { Annotation("", coordinate: v.here.coord) { MeDot(real: v.real) }.annotationTitles(.hidden) }
+            }
+            .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+            .mapControlVisibility(.hidden)
+            .overlay { if night.effects { effects(proxy) } }
+            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in if !free { free = true } })
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { free = false; key = ""; if !night.location.allowed && night.position == nil { night.location.start() }; follow() } label: { Image(systemName: free ? "location" : "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(free ? Color.craie : Color.or).frame(width: 46, height: 46).glassy(Circle()) }.buttonStyle(.plain).padding(.trailing, 14).padding(.top, 62).accessibilityLabel("Me recentrer")
+        }
+        .onChange(of: camKey, initial: true) { follow() }
+        .onChange(of: night.tab) { free = false; key = ""; follow() }
+        .onChange(of: night.view?.id) { free = false; key = ""; follow() }
+    }
+
+    // MARK: contenu
+    private var tab: Tab { night.tab == .info ? .now : night.tab }
+    private var lines: [String] { tab == .now ? night.view?.lines ?? [] : tab == .home ? Array(Set((night.homes?.list.prefix(4) ?? []).compactMap { ["2": "2n", "6": "6n", "9": "9m", "1": "1v"][$0.line] })).sorted() : [] }
+    private var route: String? {
+        guard let v = night.view else { return nil }
+        if tab == .now { return v.route }
+        guard let g = night.geo else { return nil }
+        if tab == .home, let t = night.homes?.list.first?.trace, let e = g.pts["sortie"], v.here.coord.distance(e.coord) < 700 { return t }
+        if tab == .spot, let a = night.spots?.list.first, let r = g.pts["resto"], v.here.coord.distance(r.coord) < 350 { return a.out ? "foch" : "aller" }
+        return nil
+    }
+    private var pins: [Pin] {
+        guard let g = night.geo, let v = night.view else { return [] }
+        func at(_ k: String) -> CLLocationCoordinate2D { (g.pts[k] ?? [48.87, 2.3]).coord }
+        var l = [Pin(id: "arc", p: at("arc"), title: "Arc", symbol: "building.columns.fill")]
+        func st(_ id: String, _ p: CLLocationCoordinate2D, _ n: String, _ line: String, _ big: Bool = false) -> Pin { Pin(id: id, p: p, title: n, line: line, color: .line(line), ink: .lineText(line), big: big) }
+        switch tab {
+        case .spot: for (i, s) in (night.spots?.list ?? []).enumerated() { l.append(Pin(id: s.id, p: s.p.coord, title: i == 0 ? s.n : "", symbol: i == 0 ? "flag.fill" : nil, color: .level(s.level.n), ink: .nuit, big: i == 0, spot: true)) }; if let a = night.spots?.list.first, let e = a.ep, !a.out, !a.inside { l.append(Pin(id: "ent", p: e.coord, title: "Entrée", symbol: "shield.lefthalf.filled")) }
+        case .home: for (i, o) in (night.homes?.list ?? []).enumerated() { l.append(st(o.key, o.p.coord, i == 0 ? o.n : "", o.line, i == 0)) }; for o in night.homes?.shut ?? [] { l.append(Pin(id: "x" + o.key, p: o.p.coord, title: "", symbol: "xmark", color: .nuit, ink: .lanterne)) }
+        default:
+            if v.index <= 5 { l.append(Pin(id: "resto", p: at("resto"), title: "Mr Zhang", symbol: "fork.knife")) }
+            if ["rdv", "m11", "corr"].contains(v.id) { l.append(st("j", at("jourdain"), "Jourdain", "11")); l.append(st("b", at("belleville"), "Belleville", "2")) }
+            if v.id == "go" || v.id == "gate" { l.append(Pin(id: "gate", p: v.id == "gate" ? v.target?.coord ?? at("controle") : at("controle"), title: "Contrôle", symbol: "shield.lefthalf.filled")) }
+            if v.id == "place", let s = v.spot { l.append(Pin(id: "best", p: s.p.coord, title: s.n, symbol: "flag.fill", big: true)) }
+            if v.id == "show" || v.id == "back" { l.append(Pin(id: "out", p: at("sortie"), title: "Sortie", symbol: "figure.walk")) }
+            if v.id == "back", let s = v.station { l.append(st("st", s.p.coord, s.n, s.line, true)) }
+            if v.id == "metro" || v.id == "change" { l.append(st("nat", at("nation"), "Nation", "1")); if v.id == "change" { l.append(st("pv", at("vincennes"), "Porte de Vincennes", "1")) } }
+            if v.id == "home", let h = night.home { l.append(Pin(id: "home", p: h.coord, title: "Maison", symbol: "house.fill", color: .menthe, ink: .nuit)) }
+        }
+        return l
+    }
+
+    // MARK: caméra
+    private var camKey: String {
+        guard let v = night.view else { return "" }
+        return "\(night.tab)\(v.id)\(Int(v.here[0] * 9000))\(Int(v.here[1] * 6000))\(night.homes?.list.first?.key ?? "")\(v.spot?.id ?? "")"
+    }
+    private func fly(_ c: MapCamera, _ d: Double) { withAnimation(night.playing && !key.isEmpty ? .linear(duration: 0.35) : .smooth(duration: d)) { cam = .camera(c) } }
+    private func fit(_ pts: [CLLocationCoordinate2D], _ k: String, pitch: Double = 0, heading: Double = 0) {
+        guard key != k else { return }; key = k
+        let la = pts.map(\.latitude), lo = pts.map(\.longitude), c = CLLocationCoordinate2D(latitude: (la.min()! + la.max()!) / 2, longitude: (lo.min()! + lo.max()!) / 2)
+        let h = (la.max()! - la.min()!) * 111_195, w = (lo.max()! - lo.min()!) * 73_200
+        fly(MapCamera(centerCoordinate: c, distance: max(900, max(h * 3.6, w * 4.1)) * (pitch > 0 ? 1.05 : 1), heading: heading, pitch: pitch), 1)
+    }
+    private func follow() {
+        guard !free, let v = night.view, let g = night.geo else { return }
+        func at(_ k: String) -> CLLocationCoordinate2D { (g.pts[k] ?? [48.87, 2.3]).coord }
+        let me = v.here.coord
+        switch tab {
+        case .spot: fit([at("arc"), at("foch")] + (night.spots?.list.map { $0.p.coord } ?? []), "spot", pitch: 38, heading: -20)
+        case .home: if let a = night.homes?.list.first { fit([me, a.p.coord, at("arc")], "h" + a.key) }
+        default:
+            switch v.id {
+            case "go", "back":
+                guard v.turn != nil, let r = v.route, let a: Along = night.engine?.call("along", AlongIn(route: r, p: v.here)) else { fit([me, v.target?.coord ?? at("arc")], v.id + "x"); return }
+                key = "g" + v.id; let on = a.off < 140 && a.left > 30
+                fly(MapCamera(centerCoordinate: on ? a.centre.coord : me, distance: 620, heading: on ? me.bearing(to: a.ahead.coord) : 0, pitch: 58), 0.95)
+            case "m2", "metro": key = "g" + v.id; fly(MapCamera(centerCoordinate: me, distance: 7600), 1)
+            case "resto": if key != "resto" { key = "resto"; fly(MapCamera(centerCoordinate: .init(latitude: 48.8716, longitude: 2.2895), distance: 1900, heading: 62, pitch: 55), 1.6) }
+            case "show": if key != "show" { key = "show"; fly(MapCamera(centerCoordinate: .init(latitude: 48.87285, longitude: 2.29785), distance: 1150, heading: -66, pitch: 64), 1.8) }
+            case "gate": fit([v.target?.coord ?? at("controle"), at("arc")], "gate\(v.target ?? [])", pitch: 45, heading: -25)
+            case "place": fit([at("arc"), v.spot?.p.coord ?? me], "place" + (v.spot?.id ?? ""), pitch: 52, heading: -66)
+            case "change", "home": fit([v.id == "home" ? night.home?.coord ?? at("nation") : at("nation"), at("vincennes")], v.id)
+            default: fit([at("jourdain"), at("belleville")], "rdv")
+            }
+        }
+    }
+    struct AlongIn: Encodable { let route: String; let p: [Double] }
+
+    // MARK: calque animé
+    private func effects(_ proxy: MapProxy) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: phase == .background)) { t in
+            Canvas { g, s in fx.draw(&g, s, t.date, proxy, night, lines, route) }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+struct PinDot: View {
+    let pin: NightMap.Pin
+    @State private var pulse = false
+    var body: some View {
+        let d: CGFloat = pin.big ? 40 : pin.spot && pin.symbol == nil ? 24 : 30
+        ZStack {
+            if pin.big { Circle().stroke(pin.color, lineWidth: 3).frame(width: d, height: d).scaleEffect(pulse ? 1.7 : 1).opacity(pulse ? 0 : 0.8).animation(.easeOut(duration: 2).repeatForever(autoreverses: false), value: pulse) }
+            Circle().fill(pin.color).overlay(Circle().strokeBorder(pin.big ? Color.craie : Color.nuit, lineWidth: 3)).frame(width: d, height: d)
+            if let l = pin.line { Text(l).font(.fixedDisplay(d * 0.42)).foregroundStyle(pin.ink) } else if let s = pin.symbol { Image(systemName: s).font(.system(size: d * 0.42, weight: .bold)).foregroundStyle(pin.ink) }
+        }.onAppear { pulse = true }
+    }
+}
+struct MeDot: View {
+    let real: Bool
+    var body: some View { ZStack { Circle().fill((real ? Color(hex: "#7CC7FF") : Color.brume).opacity(0.28)).frame(width: 44, height: 44); Circle().fill(real ? Color(hex: "#2F9BFF") : Color.brume).overlay(Circle().strokeBorder(.white, lineWidth: 4)).frame(width: 24, height: 24) }.accessibilityLabel("Vous") }
+}
+
+@MainActor final class MapFX {
+    private struct Dot { var k, o, s, p: Double }
+    private var crowd = (0..<120).map { _ in Dot(k: .random(in: 0...1), o: .random(in: -1...1), s: .random(in: 0.4...1.2) * (Bool.random() ? 1 : -1), p: .random(in: 0...6)) }
+    private let fire = FireEngine()
+    private var sets: [TrainSet] = [], setsAt = Date.distantPast, setsKey = ""
+    private struct In: Encodable { let keys: [String]; let now: Double }
+
+    func draw(_ g: inout GraphicsContext, _ s: CGSize, _ d: Date, _ proxy: MapProxy, _ n: Night, _ keys: [String], _ route: String?) {
+        guard let v = n.view, let geo = n.geo else { return }
+        let dt = fire.dt(d), t = d.timeIntervalSinceReferenceDate, a = CLLocationCoordinate2D(latitude: 48.87345, longitude: 2.2962), b = CLLocationCoordinate2D(latitude: 48.86930, longitude: 2.3098)
+        func pt(_ c: CLLocationCoordinate2D) -> CGPoint? { proxy.convert(c, to: .local) }
+        if v.avenue > 0, let p0 = pt(a), let p1 = pt(b) {
+            let len = hypot(p1.x - p0.x, p1.y - p0.y), nx = -(p1.y - p0.y) / max(1, len), ny = (p1.x - p0.x) / max(1, len), sc = len / 1100
+            if len > 60, len < 4000 {
+                for i in 0..<Int(Double(crowd.count) * v.avenue / 100) {
+                    crowd[i].k += crowd[i].s * dt * 0.0045; if crowd[i].k > 1 { crowd[i].k = 0 } else if crowd[i].k < 0 { crowd[i].k = 1 }
+                    let q = crowd[i], k = pow(q.k, 1.35), c = a.latitude + (b.latitude - a.latitude) * k, o = a.longitude + (b.longitude - a.longitude) * k
+                    guard let p = pt(.init(latitude: c, longitude: o)), p.x > -10, p.y > -10, p.x < s.width + 10, p.y < s.height + 10 else { continue }
+                    let off = q.o * 22 * sc, r = min(3.2, max(1.3, 1.6 * sc))
+                    g.fill(Path(ellipseIn: CGRect(x: p.x + nx * off - r, y: p.y + ny * off - r, width: r * 2, height: r * 2)), with: .color((k < 0.3 ? Color.lanterne : k < 0.62 ? .ambre : .or).opacity(0.55 + 0.35 * sin(t * 2 + q.p))))
+                }
+            }
+        }
+        if !keys.isEmpty {
+            let k = keys.joined(); if d.timeIntervalSince(setsAt) > (n.playing ? 0.09 : 0.2) || k != setsKey { setsAt = d; setsKey = k; sets = n.engine?.call("trains", In(keys: keys, now: n.preview.map { $0 + (n.playing ? 0 : (t * 0.15).truncatingRemainder(dividingBy: 3)) } ?? n.realMinute)) ?? [] }
+            for set in sets { for x in set.t where x.count == 4 {
+                guard let p = pt(.init(latitude: x[0], longitude: x[1])), let q = pt(.init(latitude: x[2], longitude: x[3])), p.x > -30, p.y > -30, p.x < s.width + 30, p.y < s.height + 30 else { continue }
+                var c = g; c.translateBy(x: p.x, y: p.y); c.rotate(by: .radians(atan2(q.y - p.y, q.x - p.x)))
+                c.fill(Path(roundedRect: CGRect(x: -13, y: -5.5, width: 26, height: 11), cornerRadius: 5.5), with: .color(.nuit)); c.fill(Path(roundedRect: CGRect(x: -11, y: -3.5, width: 22, height: 7), cornerRadius: 3.5), with: .color(.line(set.line))); c.fill(Path(ellipseIn: CGRect(x: 6, y: -1.8, width: 3.6, height: 3.6)), with: .color(.white))
+            } }
+        }
+        if let r = route, let line = geo.routes[r], line.count > 2 {
+            let k = (t * 0.16).truncatingRemainder(dividingBy: 1)
+            for i in 0..<12 { let u = k - Double(i) * 0.007; guard u > 0, let p = pt(Self.at(line, u)) else { continue }; let z = 4.6 * (1 - Double(i) / 16); g.fill(Path(ellipseIn: CGRect(x: p.x - z, y: p.y - z, width: z * 2, height: z * 2)), with: .color(Color(hex: "#FFF6DF").opacity(1 - Double(i) / 12))) }
+        }
+        let on = n.minute >= 0 && n.minute < 10
+        if on, let p = pt(.init(latitude: 48.87379, longitude: 2.29504)) { fire.next -= dt; if fire.next < 0 { fire.launch(p.x + .random(in: -46...46), p.y, p.y - .random(in: 46...128), false); fire.next = .random(in: 0.2...0.6) } }
+        if on || !fire.ps.isEmpty { fire.draw(&g, dt) }
+    }
+    private static func at(_ l: [[Double]], _ f: Double) -> CLLocationCoordinate2D {
+        var tot = 0.0, seg: [Double] = []; for i in 1..<l.count { let d = hypot(l[i][0] - l[i - 1][0], (l[i][1] - l[i - 1][1]) * 0.658); seg.append(d); tot += d }
+        var x = tot * f; for (i, d) in seg.enumerated() { if x <= d, d > 0 { let k = x / d; return .init(latitude: l[i][0] + (l[i + 1][0] - l[i][0]) * k, longitude: l[i][1] + (l[i + 1][1] - l[i][1]) * k) }; x -= d }
+        return l.last!.coord
+    }
+}

@@ -1,0 +1,57 @@
+name: App iPhone
+on:
+  push: { paths: ["ios/**", ".github/workflows/ios.yml"], branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils
+        run: |
+          xcodebuild -version; swift --version 2>&1 | head -2
+          brew install xcodegen >/dev/null 2>&1; xcodegen --version
+          xcrun simctl list devices available | grep -E "iPhone|iOS" | head -40
+      - name: Projet
+        run: cd ios && xcodegen generate
+      - name: Compilation iPhone (IPA)
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild -project Notre31.xcodeproj -scheme Notre31 -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -60; tail -5 build.log; exit 1; }
+          grep -E "warning:" build.log | grep -v appintents | sort -u | head -20 || true
+          mkdir -p out/Payload && cp -R build/device/Build/Products/Release-iphoneos/Notre31.app out/Payload/
+          cd out && zip -qry Notre31.ipa Payload && rm -rf Payload && ls -la
+          unzip -l Notre31.ipa | grep -E "appex|js|ttf|Info.plist" | head -30
+      - name: Tests sur simulateur
+        id: tests
+        continue-on-error: true
+        run: |
+          cd ios && set -o pipefail
+          D=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[(k,x['name'],x['udid']) for k,v in d.items() if 'iOS' in k for x in v if 'Pro' in x['name'] and 'iPhone' in x['name'] and 'Max' not in x['name']];l.sort(key=lambda a:([int(n) for n in a[0].split('iOS-')[1].split('-')],a[1]));print(l[-1][2]);print(l[-1],file=sys.stderr)")
+          echo "UDID=$D" >> $GITHUB_ENV
+          xcrun simctl boot $D || true; xcrun simctl bootstatus $D -b
+          xcrun simctl status_bar $D override --time 21:52 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcodebuild -project Notre31.xcodeproj -scheme Notre31 -destination "id=$D" -derivedDataPath build/sim -resultBundlePath out/result.xcresult CODE_SIGNING_ALLOWED=NO test > test.log 2>&1 || { grep -E "error:|failed|Fatal|crash" test.log | sort -u | head -60; false; }
+          grep -E "Test Case.*(passed|failed)|Executed" test.log | tail -30
+      - name: Captures
+        if: always()
+        run: |
+          cd ios && mkdir -p out/shots && grep -E "Test Case.*(passed|failed)|Executed|error:" test.log > out/tests.txt || true
+          [ -d out/result.xcresult ] && xcrun xcresulttool export attachments --path out/result.xcresult --output-path out/att && python3 - <<'P'
+          import json,shutil,os,re
+          m=json.load(open('out/att/manifest.json'))
+          for t in m:
+              for a in t.get('attachments',[]):
+                  n=re.sub(r'_\d+_[0-9A-F-]{36}','',a.get('suggestedHumanReadableName',a['exportedFileName'])); shutil.copy('out/att/'+a['exportedFileName'],'out/shots/'+n)
+          print(sorted(os.listdir('out/shots')))
+          P
+          cp build.log test.log out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: resultats, path: "ios/out/**\n!ios/out/result.xcresult/**\n!ios/out/att/**", retention-days: 5 }
+      - name: Bilan
+        if: steps.tests.outcome == 'failure'
+        run: exit 1

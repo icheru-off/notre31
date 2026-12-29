@@ -1,0 +1,50 @@
+import XCTest
+@testable import Notre31
+
+@MainActor final class EngineTests: XCTestCase {
+    private func input(_ m: Double, preview: Bool = true, pos: [Double]? = nil) -> Input { Input(now: m, wall: midnight + m * 60, preview: preview, pos: pos, acc: 10, speed: nil, mode: "calme", home: [48.846, 2.409]) }
+
+    func testEveryMinute() throws {
+        let e = try XCTUnwrap(Engine()); var seen = Set<String>()
+        for m in stride(from: -300.0, through: 110, by: 1) {
+            let v: NightView = try XCTUnwrap(e.call("state", input(m)), "minute \(m) : \(e.lastError ?? "")"); seen.insert(v.id)
+            XCTAssertFalse(v.title.isEmpty); XCTAssertEqual(v.chain.last?.id, "home"); XCTAssertFalse((v.title + v.body + v.then).contains("undefined"))
+            let h: Homes = try XCTUnwrap(e.call("homes")); XCTAssertFalse(h.list.isEmpty); let s: Spots = try XCTUnwrap(e.call("spots")); XCTAssertGreaterThan(s.list.count, 3)
+            let st = Night.shared.state(v, frozen: true); XCTAssertLessThan(try JSONEncoder().encode(st).count, 3500, "Live Activity trop lourde")
+        }
+        XCTAssertEqual(seen.count, 13); XCTAssertNil(e.lastError)
+    }
+    func testGeometry() throws { let g: Geometry = try XCTUnwrap(Engine()?.call("geometry")); XCTAssertGreaterThan(g.routes["aller"]!.count, 40); XCTAssertEqual(g.lines.count, 6); XCTAssertEqual(g.pts["resto"]!.count, 2) }
+
+    /// Toute la nuit avec GPS : chaque étape doit s'enchaîner seule.
+    func testFullNight() throws {
+        let e = try XCTUnwrap(Engine()); let g: Geometry = try XCTUnwrap(e.call("geometry")); var hist: [String] = []
+        func tick(_ m: Double, _ p: [Double]?) -> NightView { let v: NightView = e.call("tick", input(m, preview: false, pos: p))!; if hist.last != v.id { hist.append(v.id) }; return v }
+        func next() { let v: NightView = e.call("next")!; if hist.last != v.id { hist.append(v.id) } }
+        struct F: Encodable { let route: String; let f: Double }
+        _ = tick(-266, g.pts["jourdain"]); let _: NightView = e.call("start")!
+        for m in stride(from: -266.0, to: -262, by: 0.5) { _ = tick(m, g.pts["jourdain"]) }
+        if hist.last == "rdv" { next() }; _ = tick(-261, nil); next(); _ = tick(-258, g.pts["belleville"]); if hist.last == "m11" { next() }; _ = tick(-257, nil); if hist.last == "corr" { next() }; _ = tick(-256, nil); next()
+        for m in stride(from: -255.0, to: -233, by: 1) { _ = tick(m, nil) }
+        _ = tick(-232, g.pts["vh"]); _ = tick(-231, g.pts["resto"]); XCTAssertEqual(hist.last, "resto")
+        for m in stride(from: -230.0, to: -131, by: 1) { _ = tick(m, g.pts["resto"]) }
+        for i in 0...50 { let p: [Double] = e.call("path", F(route: "aller", f: Double(i) / 50))!; _ = tick(-130 + Double(i) / 2, p) }
+        XCTAssertEqual(hist.last, "gate"); next()
+        let s: Spots = e.call("spots")!; for m in stride(from: -80.0, to: 11, by: 1) { _ = tick(m, s.list[0].p) }
+        XCTAssertEqual(hist.last, "show"); let b = tick(12, g.pts["sortie"]); if hist.last == "show" { next() }; XCTAssertEqual(hist.last, "back"); _ = b
+        let r = tick(12.5, g.pts["sortie"]).route ?? "victorhugo"
+        for i in 0...50 { let p: [Double] = e.call("path", F(route: r, f: Double(i) / 50))!; _ = tick(13 + Double(i) * 0.46, p) }
+        if hist.last == "back" { next() }; _ = tick(38, nil); next(); for m in stride(from: 39.0, to: 72, by: 1) { _ = tick(m, nil) }
+        _ = tick(73, g.pts["nation"]); if hist.last == "metro" { next() }; _ = tick(78, g.pts["vincennes"]); if hist.last == "change" { next() }
+        XCTAssertEqual(hist, ["rdv", "m11", "corr", "m2", "resto", "go", "gate", "place", "show", "back", "metro", "change", "home"])
+        XCTAssertEqual(tick(95, [48.846, 2.409]).moved, "fin"); XCTAssertNil(e.lastError)
+    }
+    func testClosureSwitchesStation() throws {
+        let e = try XCTUnwrap(Engine()); _ = e.raw("state", input(14, preview: false, pos: [48.87006, 2.301])); let v: NightView = try XCTUnwrap(e.call("start")); XCTAssertEqual(v.station?.id, "victorhugo")
+        let w = midnight + 19 * 60, dep = (0..<20).map { "{\"t\":\(w + Double($0) * 180),\"s\":\(w + Double($0) * 180),\"rt\":true}" }.joined(separator: ",")
+        let st = "\"closed\":{},\"shut\":{},\"info\":[],\"cancel\":0"
+        _ = e.rawJSON("feed", "{\"phase\":\"retour\",\"at\":\(w),\"stations\":{\"victorhugo\":{\"dep\":{\"2\":[\(dep)]},\"soon\":{\"2\":{\"t\":\(midnight + 2100),\"txt\":\"Fermeture\"}},\(st)},\"dauphine\":{\"dep\":{\"2\":[\(dep)]},\"soon\":{},\(st)}}}")
+        let x: NightView = try XCTUnwrap(e.call("tick", input(19, preview: false, pos: [48.87006, 2.301]))); XCTAssertNotEqual(x.station?.id, "victorhugo"); XCTAssertNotNil(x.msg)
+    }
+    func testSpeed() throws { let e = try XCTUnwrap(Engine()); measure { for m in stride(from: -260.0, to: 90, by: 10) { let _: NightView? = e.call("state", input(m)) } } }
+}

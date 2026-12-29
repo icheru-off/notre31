@@ -1,0 +1,129 @@
+import ActivityKit
+import AppIntents
+import SwiftUI
+import WidgetKit
+
+@main struct Notre31LiveBundle: WidgetBundle { var body: some Widget { NightLiveActivity() } }
+
+typealias NightState = NightAttributes.ContentState
+
+struct NightLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: NightAttributes.self) { c in
+            LockView(s: c.state).activityBackgroundTint(Color.nuit).activitySystemActionForegroundColor(Color.or)
+        } dynamicIsland: { c in
+            let s = c.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { StepIcon(s: s, size: 46).padding(.leading, 5).padding(.top, 3) }
+                DynamicIslandExpandedRegion(.trailing) { TimeBlock(s: s, size: 21, align: .trailing).frame(maxWidth: 104, alignment: .trailing).padding(.trailing, 5).padding(.top, 5) }
+                DynamicIslandExpandedRegion(.center) { EmptyView() }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        TitleBlock(s: s, size: 19)
+                        NightLine(index: s.index, total: s.total, progress: s.progress)
+                        HStack(alignment: .center, spacing: 10) { Facts(s: s, max: 2); Spacer(minLength: 0); NextButton(s: s) }
+                    }.padding(.horizontal, 5).padding(.bottom, 4)
+                }
+            } compactLeading: {
+                StepIcon(s: s, size: 25, flat: true).padding(.leading, 1)
+            } compactTrailing: {
+                CompactTime(s: s)
+            } minimal: {
+                StepIcon(s: s, size: 25, flat: true)
+            }
+            .keylineTint(s.mood == "fire" ? Color.lanterne : Color.or)
+        }
+    }
+}
+
+struct StepIcon: View {
+    let s: NightState; let size: CGFloat; var flat = false
+    var body: some View {
+        if let l = s.line { LineBadge(line: l, size: flat ? size * 0.92 : size) }
+        else {
+            Image(systemName: s.symbol).font(.system(size: size * (flat ? 0.64 : 0.46), weight: .bold)).rotationEffect(.degrees(s.angle ?? 0))
+                .foregroundStyle(flat ? tint : Color.or2).frame(width: size, height: size).background { if !flat { Circle().fill(tint) } }
+        }
+    }
+    var tint: Color { s.mood == "fire" ? .lanterne : s.mood == "home" ? .menthe : .or }
+}
+
+struct TitleBlock: View {
+    let s: NightState; let size: CGFloat
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if let w = s.warn { Text(w).font(.fixedText(14, .bold)).foregroundStyle(Color.lanterne).lineLimit(1) }
+            else if !s.over.isEmpty { Text(s.over).font(.fixedText(15, .bold)).foregroundStyle(Color.or).lineLimit(1).contentTransition(.numericText()) }
+            Text(s.title).font(.fixedDisplay(size)).foregroundStyle(Color.craie).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct Countdown: View {
+    let s: NightState
+    var body: some View {
+        if let c = s.clock { Text(c) }
+        else if let e = s.end, e > Date.now { Text(timerInterval: Date.now...e, countsDown: true).monospacedDigit() }
+        else { Text(s.short) }
+    }
+}
+
+struct TimeBlock: View {
+    let s: NightState; let size: CGFloat; var align: HorizontalAlignment = .trailing
+    var body: some View {
+        VStack(alignment: align, spacing: 0) {
+            Countdown(s: s).font(.fixedDisplay(size)).foregroundStyle(Color.craie).multilineTextAlignment(align == .trailing ? .trailing : .leading).lineLimit(1).minimumScaleFactor(0.6)
+            Text(s.endLabel).font(.fixedText(13)).foregroundStyle(Color.brume).lineLimit(1).minimumScaleFactor(0.75)
+        }
+    }
+}
+
+struct CompactTime: View {
+    let s: NightState
+    var body: some View {
+        Group {
+            if s.clock == nil, let e = s.end, e > Date.now, e.timeIntervalSinceNow < 3540 { Text(timerInterval: Date.now...e, countsDown: true).monospacedDigit().multilineTextAlignment(.center).frame(width: 54) }
+            else { Text(s.clock ?? s.short).frame(maxWidth: 62) }
+        }
+        .font(.fixedDisplay(13)).foregroundStyle(s.mood == "fire" ? Color.lanterne : Color.or).lineLimit(1).minimumScaleFactor(0.65)
+    }
+}
+
+struct Facts: View {
+    let s: NightState; var max = 3
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            ForEach(Array(s.facts.prefix(max).enumerated()), id: \.offset) { _, f in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(f.v).font(.fixedDisplay(14, false)).foregroundStyle(Color.craie).lineLimit(1)
+                    Text(f.l).font(.fixedText(12)).foregroundStyle(Color.brume).lineLimit(1)
+                }.minimumScaleFactor(0.75)
+            }
+        }
+    }
+}
+
+struct NextButton: View {
+    let s: NightState
+    var body: some View {
+        if !s.action.isEmpty {
+            Button(intent: NextStepIntent()) { Text(s.action).font(.fixedText(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Color.or2).padding(.horizontal, 15).frame(height: 36).background(Color.or, in: Capsule()) }.buttonStyle(.plain)
+        }
+    }
+}
+
+struct LockView: View {
+    let s: NightState
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: 12) {
+                StepIcon(s: s, size: 48)
+                TitleBlock(s: s, size: 18).frame(maxWidth: .infinity, alignment: .leading)
+                TimeBlock(s: s, size: 22).frame(width: 96, alignment: .trailing)
+            }
+            NightLine(index: s.index, total: s.total, progress: s.progress)
+            HStack(spacing: 10) { Facts(s: s); Spacer(minLength: 0); NextButton(s: s) }
+        }
+        .padding(15)
+    }
+}
