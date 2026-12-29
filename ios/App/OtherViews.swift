@@ -63,7 +63,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 9) {
             line(start, "Partez vers \(o.n)."); line(o.dep, "Ligne \(o.line), direction \(o.dir)\(o.rt ? " (en direct)" : "")"); line(o.off, "\(o.stop). \(o.end)."); line(o.home, "Maison")
         }
-        Text("Dernier métro utile ici : \(o.last).").font(.text(15)).foregroundStyle(Color.brume)
+        Text(o.last).fixedSize(horizontal: false, vertical: true).font(.text(15)).foregroundStyle(Color.brume)
     }
     private func line(_ h: String, _ t: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 12) { Text(h).font(.display(15, false)).frame(width: 58, alignment: .leading); Text(t).fixedSize(horizontal: false, vertical: true) } }
 }

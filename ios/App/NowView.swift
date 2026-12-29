@@ -19,7 +19,7 @@ struct NowView: View {
             if !v.kpi.isEmpty { KPIs(k: v.kpi).padding(.top, 16) }
             if let d = v.dinner { dinner(d).padding(.top, 20) }
             if let s = v.spot { VStack(alignment: .leading, spacing: 10) { HStack { Text("Affluence").font(.display(18)); Spacer(); LevelTag(n: s.level.n, t: s.level.t) }; Text(s.level.src).font(.text(15)).foregroundStyle(Color.brume); ReportRow(id: s.id, label: "C'est comment autour de vous ?") }.card().padding(.top, 18) }
-            if let s = v.station { VStack(alignment: .leading, spacing: 11) { HStack(spacing: 9) { LineBadge(line: s.line, size: 30); Text(s.n).font(.display(18)); Spacer(); LevelTag(n: s.level.n, t: s.level.t) }; RiskNote(r: s.risk); Text("Dernier métro utile à \(s.last).").font(.text(15)).foregroundStyle(Color.brume) }.card().padding(.top, 18) }
+            if let s = v.station { VStack(alignment: .leading, spacing: 11) { HStack(spacing: 9) { LineBadge(line: s.line, size: 30); Text(s.n).font(.display(18)); Spacer(); LevelTag(n: s.level.n, t: s.level.t) }; RiskNote(r: s.risk); Text(s.last).font(.text(15)).foregroundStyle(Color.brume) }.card().padding(.top, 18) }
             HStack(spacing: 10) {
                 if guiding { Button(v.main) { night.main() }.buttonStyle(BigButton()).accessibilityIdentifier("main") }
                 if let t = v.target { PlansButton(p: t).frame(maxWidth: guiding ? 142 : .infinity) }

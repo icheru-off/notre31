@@ -171,9 +171,9 @@ function create(D) {
     if (nat + 4 <= 130) return { min: 18, txt: 'Ligne 1, un arrêt, puis 12 min à pied' };
     return { min: 24, txt: 'Bus N11 ou 23 min à pied' };
   }
-  function lastTrain(o) {                                            // dernier départ utile depuis une station
-    const nat = 126 - o.L.ride; return Math.min(o.L.last, 330) < 330 ? Math.min(o.L.last, 330) : nat;
-  }
+  // last : dernier métro à la station ; easy : dernier départ qui attrape encore la ligne 1 à Nation (ou la 6 directe)
+  const lasts = (o, last) => { o.last = Math.min(last === undefined ? 330 : last, 330); o.easy = Math.min(o.last, o.L.bel ? o.L.belLast : 126 - o.ride); return o; };
+  const lastTxt = o => (o.last >= 320 ? 'Station ouverte toute la nuit.' : `Dernier métro ici à ${hm(o.last)}.`) + (o.easy >= o.last || C.now > o.easy ? '' : ` Avant ${hm(o.easy)}, vous évitez le bus de nuit à l'arrivée.`);
   const side = p => (p[0] - 48.87379) * 111200 * .905 + (p[1] - 2.29504) * 73200 * .425; // négatif : sud de l'avenue
   function crossing(a, b) { if (b[1] < 2.2935 || dist(a, PT.arc) > 2600) return 0; const x = side(a), y = side(b); if (x * y > 0 || Math.abs(y) < 60) return 0; return Math.abs(x) < 70 ? 8 : 20; }
 
@@ -194,7 +194,7 @@ function create(D) {
           const nat = dep.m + L.ride;
           if (L.bel && dep.m <= L.belLast) { o.direct = true; o.ride = L.bel; o.stop = 'Bel-Air'; o.off = dep.m + L.bel; o.end = '11 min à pied'; o.home = o.off + 11; }
           else { const t = tail(nat); o.ride = L.ride; o.stop = 'Nation'; o.off = nat; o.end = t.txt; o.home = nat + t.min; }
-          o.wait = Math.max(0, dep.m - (ready - 1.5)); o.total = o.home - start; o.tail = o.home - o.off; o.last = lastTrain(o);
+          o.wait = Math.max(0, dep.m - (ready - 1.5)); o.total = o.home - start; o.tail = o.home - o.off; lasts(o, L.last);
         } else if (!shut) o.shut = 'Plus de métro utile à cette heure.';
         out.push(o);
       }
@@ -221,7 +221,7 @@ function create(D) {
         const m = d.m + L.st[j][1]; if (m > (last[nm] === undefined ? 0 : last[nm]) + 1 || shutByName(nm, L.line, m)) continue;
         if (Object.keys(C.blocked).some(b => STATIONS[b] && nrm(STATIONS[b].n) === nrm(nm))) continue;
         const ride = nat - L.st[j][1], t = tail(m + ride), v = clamp(interp(EXITS, m) * .4, 4, 60);
-        out.push({ id: 'x-' + key + j, line: L.line, n: nm.replace(' - ', '-'), p: q, why: 'Station ouverte la plus pratique depuis votre position.', c: { v, n: lvl(v), src: 'est' }, exit: 0, walk: w, queue: 0, dep: { m, rt: d.rt }, L: { ride, last: last[nm] }, rk: { p: 5, why: [], k: 1 }, ride, stop: 'Nation', off: m + ride, end: t.txt, home: m + ride + t.min, wait: m - ready + 2, total: m + ride + t.min - n, tail: t.min, last: Math.min(last[nm], 126 - ride) });
+        out.push(lasts({ id: 'x-' + key + j, line: L.line, n: nm.replace(' - ', '-'), p: q, why: 'Station ouverte la plus pratique depuis votre position.', c: { v, n: lvl(v), src: 'est' }, exit: 0, walk: w, queue: 0, dep: { m, rt: d.rt }, L: { ride, last: last[nm] }, rk: { p: 5, why: [], k: 1 }, ride, stop: 'Nation', off: m + ride, end: t.txt, home: m + ride + t.min, wait: m - ready + 2, total: m + ride + t.min - n, tail: t.min }, last[nm]));
       }
     }
     out.sort((a, b) => a.home + a.walk * .3 - b.home - b.walk * .3); const seen = {}; return out.filter(o => !seen[o.n] && (seen[o.n] = 1)).slice(0, 4);
@@ -338,7 +338,8 @@ function create(D) {
         v.station = o; v.target = o.p; v.route = useW ? tr : null; v.left = left; v.turn = useW ? w.turn : { deg: 0, icon: 'join', over: mtr(left), text: 'Vers ' + o.n }; v.then = useW ? w.then : 'Pas de tracé préparé depuis ici : ouvrez Plans pour les rues.'; v.title = v.turn.text;
         v.kpi = [[mtr(left), 'à pied'], [hm(n + left / pace() + (useW && w.off ? 0 : o.exit)), 'à la station'], [hm(o.home), 'maison']]; v.report = o.id;
         if (STATIONS[o.id]) v.trains = { line: o.line, dir: DIRN[o.line], at: o.n, list: trainList(o.id, o.line, n + left / pace()) };
-        if (o.last - n < 35) v.warn.push(`Dernier métro utile à ${hm(o.last)}. Ne traînez pas.`);
+        if (o.last - n < 35) v.warn.push(`Dernier métro à ${o.n} à ${hm(o.last)}. Ne traînez pas.`);
+        else if (o.easy > n && o.easy - n < left / pace() + 14) v.warn.push(`Montez avant ${hm(o.easy)} pour attraper la dernière ligne 1 à Nation.`);
         for (const t of infoOf(o.id)) v.warn.push(t);
       }
     }
@@ -441,7 +442,7 @@ function create(D) {
     }
     return out;
   }
-  return { C, D, PT, STATIONS, SPOTS, GATES, LEGS, IX, LEVEL, DIRN, hm, dur, mtr, dist, along, alongAt, walkMin, crowd, srcTxt, risk, riskTxt, riskWhy, closure, shutByName, departures, trainList, homeOptions, anyRoute, spotOptions, chain, view, auto, move, next, start, startLeg, pick, leg, legByClock, here, gpos, planned, inParis, nearby, latestLeave, arriveIfLeave, queueAt, avenue, troubles, trouble, trains, live, infoOf, score, nrm, digest, FEEDS, MIDNIGHT };
+  return { C, D, PT, STATIONS, SPOTS, GATES, LEGS, IX, LEVEL, DIRN, hm, dur, mtr, dist, along, alongAt, walkMin, crowd, srcTxt, risk, riskTxt, riskWhy, closure, shutByName, departures, trainList, homeOptions, anyRoute, spotOptions, chain, view, auto, move, next, start, startLeg, pick, leg, legByClock, here, gpos, planned, inParis, nearby, latestLeave, arriveIfLeave, queueAt, avenue, troubles, trouble, trains, live, infoOf, score, lastTxt, nrm, digest, FEEDS, MIDNIGHT };
 }
 root.N31Engine = { create };
 if (typeof module !== 'undefined' && module.exports) module.exports = { create };

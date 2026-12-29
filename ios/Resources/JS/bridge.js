@@ -12,7 +12,7 @@ function out(moved) {
   return {
     id: v.id, index: v.i, total: v.total, title: v.title, body: v.body, turn: v.turn, then: v.then, kpi: v.kpi, warn: v.warn, main: v.main, target: v.target, route: v.route,
     trains: v.trains ? { line: String(v.trains.line), dir: v.trains.dir, at: v.trains.at, list: list(v.trains.list) } : null,
-    station: s ? { id: s.id, line: String(s.line), n: s.n, p: s.p, level: lvl(s.c), risk: rk(s.rk), last: hm(s.last) } : null,
+    station: s ? { id: s.id, line: String(s.line), n: s.n, p: s.p, level: lvl(s.c), risk: rk(s.rk), last: E.lastTxt(s) } : null,
     spot: sp ? { id: sp.id, n: sp.n, p: sp.p, level: lvl(sp.c) } : null,
     dinner: dinner ? { since: dur(dinner.since), scen: dinner.scen, crowd: dinner.crowd, crowdN: dinner.crowdN, leave: dinner.leave, latest: dinner.latest, bill: dinner.bill } : null,
     count: v.count, progress: v.progress == null ? null : v.progress, mood: v.mood, line: v.line ? String(v.line) : null,
@@ -26,7 +26,7 @@ const ride = () => ['m11', 'm2', 'metro'].includes(E.leg());
 const opt = o => {
   if (!o.dep) return { id: o.id, line: String(o.line), n: o.n, p: o.p, why: o.why || '', level: { n: 1, t: '', src: '' }, risk: { t: '', why: '', k: 3 }, parts: [], dep: '', rt: false, dir: '', off: '', stop: '', end: '', homeM: 0, home: '', total: '', walk: '', last: '', shut: o.shut || 'Fermée.', trace: null, info: [], official: !!E.STATIONS[o.id] };
   const parts = [[o.exit + o.walk, 'walk', 'à pied'], [o.queue, 'queue', 'de file'], [o.wait, 'wait', 'd\'attente'], [o.ride, 'ride', 'de métro'], [o.tail, 'tail', 'pour finir']].filter(p => p[0] >= .8).map(p => ({ m: r1(p[0]), k: p[1], t: Math.round(p[0]) + ' min ' + p[2] }));
-  return { id: o.id, line: String(o.line), n: o.n, p: o.p, why: o.why, level: lvl(o.c), risk: rk(o.rk), parts, dep: hm(o.dep.m), rt: !!o.dep.rt, dir: E.DIRN[o.line], off: hm(o.off), stop: o.stop, end: o.end, homeM: r1(o.home), home: hm(o.home), total: dur(o.total), walk: dur(o.walk), last: hm(o.last), shut: o.shut || null, trace: o.trace || null, info: E.infoOf(o.id), official: !!E.STATIONS[o.id] };
+  return { id: o.id, line: String(o.line), n: o.n, p: o.p, why: o.why, level: lvl(o.c), risk: rk(o.rk), parts, dep: hm(o.dep.m), rt: !!o.dep.rt, dir: E.DIRN[o.line], off: hm(o.off), stop: o.stop, end: o.end, homeM: r1(o.home), home: hm(o.home), total: dur(o.total), walk: dur(o.walk), last: E.lastTxt(o), shut: o.shut || null, trace: o.trace || null, info: E.infoOf(o.id), official: !!E.STATIONS[o.id] };
 };
 const api = {
   state(i) { set(i); return out(); },
