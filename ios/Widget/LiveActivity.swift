@@ -25,7 +25,7 @@ struct NightLiveActivity: Widget {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(alignment: .center, spacing: 10) {
                             Text(s.warn ?? s.title).font(.fixedDisplay(17)).foregroundStyle(s.warn == nil ? Color.craie : Color.lanterne).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
-                            NextButton(s: s).fixedSize()
+                            NextButton(s: s, tick: s.title.count > 14).fixedSize()
                         }
                         NightLine(index: s.index, total: s.total, progress: s.progress).padding(.horizontal, -8)
                     }.padding(.horizontal, 5).padding(.top, 3)
@@ -60,7 +60,7 @@ struct TitleBlock: View {
         VStack(alignment: .leading, spacing: 1) {
             if let w = s.warn { Text(w).font(.fixedText(14, .bold)).foregroundStyle(Color.lanterne).lineLimit(1) }
             else if !s.over.isEmpty { Text(s.over).font(.fixedText(15, .bold)).foregroundStyle(Color.or).lineLimit(1).contentTransition(.numericText()) }
-            Text(s.title).font(.fixedDisplay(size)).foregroundStyle(Color.craie).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+            Text(s.title).font(.fixedDisplay(size)).foregroundStyle(Color.craie).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -111,26 +111,34 @@ struct Facts: View {
 }
 
 struct NextButton: View {
-    let s: NightState
+    let s: NightState; var tick = false
     var body: some View {
         if !s.action.isEmpty {
-            Button(intent: NextStepIntent()) { Text(s.action).font(.fixedText(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Color.or2).padding(.horizontal, 15).frame(height: 36).background(Color.or, in: Capsule()) }.buttonStyle(.plain)
+            if tick {
+                Button(intent: NextStepIntent()) { Image(systemName: "checkmark").font(.system(size: 16, weight: .heavy)).foregroundStyle(Color.or2).frame(width: 40, height: 40).background(Color.or, in: Circle()) }.buttonStyle(.plain).accessibilityLabel(s.action)
+            } else { Button(intent: NextStepIntent()) { Text(s.action).font(.fixedText(15, .bold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Color.or2).padding(.horizontal, 15).frame(height: 36).background(Color.or, in: Capsule()) }.buttonStyle(.plain) }
         }
     }
 }
 
 struct LockView: View {
     let s: NightState
+    private var walking: Bool { s.angle != nil || s.symbol == "mappin" }
+    /// En marchant, la consigne prend toute la largeur ; l'heure d'arrivée descend avec les autres chiffres.
+    private var row: NightState {
+        guard walking, let c = s.clock else { return s }
+        var x = s; x.facts = [.init(v: c, l: s.endLabel)] + s.facts.prefix(s.action.count > 12 ? 1 : 2); return x
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
-                StepIcon(s: s, size: 48)
+                StepIcon(s: s, size: 46)
                 TitleBlock(s: s, size: 17).frame(maxWidth: .infinity, alignment: .leading)
-                TimeBlock(s: s, size: 21).frame(width: 88, alignment: .trailing)
+                if !walking { TimeBlock(s: s, size: 21).frame(width: 88, alignment: .trailing) }
             }
-            NightLine(index: s.index, total: s.total, progress: s.progress)
-            HStack(spacing: 10) { Facts(s: s, max: s.action.count > 12 ? 2 : 3); Spacer(minLength: 0); NextButton(s: s).fixedSize() }
+            NightLine(index: s.index, total: s.total, progress: s.progress).padding(.horizontal, -8)
+            HStack(spacing: 10) { Facts(s: row, max: s.action.count > 12 ? 2 : 3); Spacer(minLength: 0); NextButton(s: s).fixedSize() }
         }
-        .padding(15)
+        .padding(.horizontal, 15).padding(.vertical, 13)
     }
 }

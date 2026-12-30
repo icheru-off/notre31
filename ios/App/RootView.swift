@@ -44,11 +44,11 @@ struct Panel: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("top")
                         if night.preview != nil { PreviewBar().padding(.bottom, 20) }
-                        content.id(key).transition(.asymmetric(insertion: .offset(y: 18).combined(with: .opacity), removal: .opacity.animation(.linear(duration: 0.07))))
+                        content.modifier(Arrive(still: night.playing)).id(key)
                     }
                     .padding(.horizontal, 20).padding(.bottom, 30).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .scrollIndicators(.hidden).animation(night.playing ? nil : .smooth(duration: 0.38), value: key).onChange(of: key) { sc.scrollTo("top", anchor: .top) }
+                .scrollIndicators(.hidden).transaction(value: key) { $0.animation = nil }.onChange(of: key) { sc.scrollTo("top", anchor: .top) }
             }
         }
         .background(Color.fond, in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous))
@@ -63,6 +63,13 @@ struct Panel: View {
         case .info: InfoView()
         }
     }
+}
+
+/// L'ancien écran s'efface d'un coup, le nouveau glisse : jamais deux textes superposés.
+struct Arrive: ViewModifier {
+    let still: Bool
+    @State private var on = false
+    func body(content: Content) -> some View { content.offset(y: on || still ? 0 : 18).opacity(on || still ? 1 : 0).onAppear { withAnimation(.smooth(duration: 0.38)) { on = true } } }
 }
 
 struct StatusPill: View {
