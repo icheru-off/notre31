@@ -102,8 +102,8 @@ struct TileView: View {
             case "sources": SourcesTile()
             case "map": MapPanel(mini: t.mini == true).clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
             case "btn": Tap(a: t.a ?? "") { Text(t.t ?? "").font(.n(t.xl == true ? 22 : 17, t.xl == true ? .bold : .semi)).tracking(-0.4).multilineTextAlignment(.center).foregroundStyle(k.ink).padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).background(k.bg, in: shape) }
-            case "pick": Tap(a: t.a ?? "") { PickTile(t: t).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(k.bg, in: shape) }
-            case "photo" where t.btn == nil: Tap(a: t.a ?? "") { PhotoTile(t: t).background(k.bg, in: shape) }.accessibilityElement(children: .combine)
+            case "pick": Tap(a: t.a ?? "") { PickTile(t: t).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(k.bg, in: shape).clipShape(shape) }
+            case "photo" where t.btn == nil: Tap(a: t.a ?? "") { PhotoTile(t: t).background(k.bg, in: shape).clipShape(shape) }.accessibilityElement(children: .combine)
             default: content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background { back }.clipShape(shape)
             }
         }
