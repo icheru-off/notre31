@@ -5,7 +5,7 @@ import SwiftUI
     @Environment(\.scenePhase) private var phase
     init() { IntentBridge.next = { Night.shared.main() } }
     var body: some Scene {
-        WindowGroup { RootView().environment(night).preferredColorScheme(.dark).tint(.or).onAppear { night.begin() } }
+        WindowGroup { RootView().environment(night).preferredColorScheme(.dark).tint(.email).onAppear { night.begin() } }
             .onChange(of: phase) { _, p in night.phase(p) }
     }
 }

@@ -122,38 +122,47 @@ struct DuoView: View {
     }
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
-                HStack(alignment: .top) { Head("Se retrouver"); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).frame(width: 46, height: 46).background(Color.carte2, in: Circle()) }.buttonStyle(.plain).accessibilityLabel("Fermer") }
-                dial.padding(.vertical, 6)
-                Text(status).font(.text(18)).multilineTextAlignment(.center).foregroundStyle(Color.craie).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("duoStatus")
+            VStack(spacing: 16) {
+                HStack(alignment: .center) { Head("Se retrouver"); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).frame(width: 46, height: 46).background(Color.carte2, in: RoundedRectangle(cornerRadius: 10)) }.buttonStyle(Press()).accessibilityLabel("Fermer") }.padding(.top, 6)
+                plates
+                Text(status).font(.text(18)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("duoStatus")
                 if duo.state != .linked, let s = duo.spot { Button("Aller à sa dernière position") { if let u = URL(string: "https://maps.apple.com/?daddr=\(s.p[0]),\(s.p[1])&dirflg=w") { open(u) } }.buttonStyle(BigButton()) }
                 if duo.paired == nil {
                     Button(duo.pairing ? "Recherche en cours…" : "Relier nos deux iPhone") { duo.start(pairing: true) }.buttonStyle(BigButton()).disabled(duo.pairing).accessibilityIdentifier("duoPair")
-                    VStack(alignment: .leading, spacing: 8) { row("1", "Installez l'app sur les deux iPhone."); row("2", "Mettez-les côte à côte, ouvrez cette page et appuyez sur le bouton des deux côtés."); row("3", "C'est fait une fois pour toutes. Faites-le avant de partir.") }.card()
+                    VStack(alignment: .leading, spacing: 11) { row("1", "Installez l'app sur les deux iPhone."); row("2", "Mettez-les côte à côte, ouvrez cette page et appuyez sur le bouton des deux côtés."); row("3", "C'est fait une fois pour toutes. Faites-le avant de partir.") }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
                 } else {
                     ShareSpot()
-                    Button("Oublier l'autre iPhone") { duo.forget() }.font(.text(16)).underline().foregroundStyle(Color.brume).frame(minHeight: 44)
+                    LinkButton("Oublier l'autre iPhone") { duo.forget() }
                 }
                 Text("Les deux iPhone se parlent directement, même quand le réseau tombe à minuit. Portée : environ 50 m, moins dans une foule dense. Rien ne passe par un serveur.").font(.text(15)).foregroundStyle(Color.brume).multilineTextAlignment(.center)
-            }.padding(22)
+            }.padding(20)
         }
-        .background(Color.fond.ignoresSafeArea()).foregroundStyle(Color.craie).onAppear { duo.start() }
+        .background(Color.fond.ignoresSafeArea()).foregroundStyle(Color.email).onAppear { duo.start() }
     }
-    private var dial: some View {
-        let a = aim, on = duo.state == .linked
-        return ZStack {
-            ForEach(0..<3, id: \.self) { i in Circle().stroke(Color.trait, lineWidth: 1.5).frame(width: 120 + CGFloat(i) * 62, height: 120 + CGFloat(i) * 62) }
-            if let d = a?.deg { Image(systemName: "location.north.fill").font(.system(size: 30, weight: .bold)).foregroundStyle(on ? Color.menthe : Color.or).offset(y: -112).rotationEffect(.degrees(d)).animation(.spring(duration: 0.5), value: d) }
-            VStack(spacing: 0) {
-                if let a { Text(a.m < 1000 ? "\(a.sharp ? "" : "~")\(Int(a.m.rounded()))" : String(format: "%.1f", a.m / 1000).replacingOccurrences(of: ".", with: ",")).font(.display(52)).tracking(-2).contentTransition(.numericText()); Text(a.m < 1000 ? "mètres" : "kilomètres").foregroundStyle(Color.brume) }
-                else { Image(systemName: "iphone.gen3.radiowaves.left.and.right").font(.system(size: 44)).foregroundStyle(on ? Color.menthe : Color.or).symbolEffect(.variableColor.iterative, isActive: duo.state == .searching) }
-            }
-        }.frame(height: 262).accessibilityElement(children: .combine)
+    /// Deux plaques, comme sur l'écran principal : la direction, puis la distance.
+    private var plates: some View {
+        let a = aim, on = duo.state == .linked, k = Skin.of(on ? "scene" : "maison")
+        return VStack(spacing: 8) {
+            ZStack {
+                Enamel(face: .email, ink: .noir, edge: k.bord, radius: 15, edgeWidth: 5, gloss: false)
+                if let d = a?.deg { Image(systemName: "arrow.up").font(.system(size: 104, weight: .heavy)).foregroundStyle(k.plaque).rotationEffect(.degrees(d)).animation(.spring(duration: 0.5), value: d) }
+                else { Image(systemName: "iphone.gen3.radiowaves.left.and.right").font(.system(size: 78, weight: .semibold)).foregroundStyle(k.plaque).symbolEffect(.variableColor.iterative, isActive: duo.state == .searching) }
+            }.frame(height: 176)
+            ZStack {
+                Enamel(face: k.plaque, ink: k.encre, edge: k.bord, radius: 15, edgeWidth: 5)
+                VStack(spacing: 0) { Text(on ? "L'autre iPhone" : duo.spot != nil ? "Dernière position" : "Vos deux iPhone").font(.fixedText(17, .semibold)); Text(a.map(far) ?? (on ? "Reliés" : "Pas encore reliés")).font(.fixedDisplay(54)).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()) }.foregroundStyle(k.encre).padding(.horizontal, 20)
+            }.frame(height: 112)
+        }.accessibilityElement(children: .combine)
+    }
+    private func far(_ a: (m: Double, deg: Double?, sharp: Bool)) -> String {
+        if a.sharp, a.m < 2 { return "Juste à côté" }
+        let t: String = a.m < 1000 ? "\(Int(a.m.rounded())) m" : String(format: "%.1f km", a.m / 1000).replacingOccurrences(of: ".", with: ",")
+        return a.sharp ? "À " + t : "À environ " + t
     }
     private var status: String {
         if duo.state == .linked { return duo.meters != nil ? "Mesuré directement entre vos deux iPhone." : duo.spot != nil ? "Reliés. Distance calculée avec vos deux positions." : "Reliés. L'autre iPhone cherche sa position." }
         if let s = duo.spot { return "Hors de portée. Dernière position reçue à \(Date(timeIntervalSince1970: s.at).formatted(date: .omitted, time: .shortened))." }
         return duo.paired != nil ? "Recherche de l'autre iPhone. Gardez l'app ouverte sur les deux." : duo.pairing ? "Appuyez aussi sur le bouton de l'autre iPhone." : "Reliez vos deux iPhone avant la soirée."
     }
-    private func row(_ n: String, _ t: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 12) { Text(n).font(.display(16)).foregroundStyle(Color.or); Text(t).font(.text(17)).fixedSize(horizontal: false, vertical: true) } }
+    private func row(_ n: String, _ t: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 13) { Text(n).font(.display(28)).frame(width: 16); Text(t).font(.text(17)).fixedSize(horizontal: false, vertical: true) } }
 }

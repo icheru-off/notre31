@@ -10,7 +10,7 @@ function set(i) { C.now = i.now; C.wall = i.wall; C.preview = i.preview; C.pos =
 function out(moved) {
   const v = E.view(); road = v.route; const s = v.station, sp = v.spot, g = C.guide, dinner = v.dinner;
   return {
-    id: v.id, index: v.i, total: v.total, title: v.title, body: v.body, turn: v.turn, then: v.then, kpi: v.kpi, warn: v.warn, main: v.main, target: v.target, route: v.route,
+    id: v.id, index: v.i, total: v.total, title: v.title, sign: E.sign('now'), at: E.ribbonAt(), body: v.body, turn: v.turn, then: v.then, kpi: v.kpi, warn: v.warn, main: v.main, target: v.target, route: v.route,
     trains: v.trains ? { line: String(v.trains.line), dir: v.trains.dir, at: v.trains.at, list: list(v.trains.list) } : null,
     station: s ? { id: s.id, line: String(s.line), n: s.n, p: s.p, level: lvl(s.c), risk: rk(s.rk), last: E.lastTxt(s) } : null,
     spot: sp ? { id: sp.id, n: sp.n, p: sp.p, level: lvl(sp.c) } : null,
@@ -33,6 +33,7 @@ const opt = o => {
 const api = {
   state(i) { set(i); return out(); },
   tick(i) { set(i); let m = null; if (C.guide && !C.preview) { if (E.leg() === 'back') E.pick(); const a = E.auto(); if (a === 'fin') { C.guide = null; C.log = {}; m = 'fin'; } else if (a) { E.move(a); m = a; } } return out(m); },
+  sign(i) { return E.sign(i.tab, i.pop || null); },
   start() { E.start(); return out(E.leg()); },
   stop() { C.guide = null; C.log = {}; return out(); },
   next() {

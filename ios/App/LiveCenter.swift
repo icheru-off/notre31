@@ -37,7 +37,7 @@ import Foundation
     /// Une date qui bouge de moins de 20 s ne mérite pas une mise à jour.
     private func same(_ a: NightAttributes.ContentState, _ b: NightAttributes.ContentState) -> Bool {
         var x = a, y = b; let d = abs((a.end ?? .distantPast).timeIntervalSince(b.end ?? .distantPast)); if (a.end == nil) == (b.end == nil), d < 20 { x.end = nil; y.end = nil }
-        x.start = nil; y.start = nil; if abs(x.progress - y.progress) < 0.04 { x.progress = 0; y.progress = 0 }
+        x.start = nil; y.start = nil; if abs(x.progress - y.progress) < 0.04 { x.progress = 0; y.progress = 0 }; if abs(x.at - y.at) < 0.008 { x.at = 0; y.at = 0 }
         return x == y
     }
 }

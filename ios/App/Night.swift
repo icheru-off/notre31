@@ -9,7 +9,7 @@ enum Tab: String, CaseIterable, Identifiable {
     case now, spot, home, info
     var id: String { rawValue }
     var title: String { ["now": "Maintenant", "spot": "Se placer", "home": "Rentrer", "info": "Infos"][rawValue]! }
-    var icon: String { ["now": "sparkles", "spot": "mappin.and.ellipse", "home": "tram.fill", "info": "info.circle"][rawValue]! }
+    var icon: String { ["now": "arrow.up", "spot": "flag.fill", "home": "tram.fill", "info": "info"][rawValue]! }
 }
 
 /// État de la soirée. Tout le calcul est dans le moteur ; ici, l'horloge, la position et les effets.
@@ -29,7 +29,8 @@ enum Tab: String, CaseIterable, Identifiable {
     var tab: Tab = .now { didSet { sheet = nil; tick() } }
     var preview: Double? { didSet { if preview != nil { sheet = nil } } }
     var playing = false
-    var sheet: Sheet?
+    var sheet: Sheet? { didSet { if sheet != oldValue { refreshSign() } } }
+    private(set) var sign = Sign(skin: "rue", top: "", name: "Notre 31 décembre", caps: false, line: nil, icon: "feu", big: nil, deg: nil, dist: nil)
     var mode = UserDefaults.standard.string(forKey: "mode") ?? "calme" { didSet { UserDefaults.standard.set(mode, forKey: "mode"); tick() } }
     var home: [Double]? = UserDefaults.standard.array(forKey: "home") as? [Double] { didSet { UserDefaults.standard.set(home, forKey: "home"); tick() } }
     var effects = UserDefaults.standard.object(forKey: "fx") as? Bool ?? true { didSet { UserDefaults.standard.set(effects, forKey: "fx") } }
@@ -134,9 +135,19 @@ enum Tab: String, CaseIterable, Identifiable {
         if v != view { view = v }
         if tab == .home || v.id == "back" { let h: Homes? = engine?.call("homes"); if h != homes { homes = h } }
         if tab == .spot || v.id == "place" { let s: Spots? = engine?.call("spots"); if s != spots { spots = s } }
+        refreshSign()
         if preview == nil { effectsOf(v) }
         liveOn = LiveCenter.shared.running
         location.need = v.id == "resto" && v.guide ? .table : ["m11", "m2", "metro", "change"].contains(v.id) && v.guide ? .ride : .walk
+    }
+    private struct SignIn: Encodable { let tab: String; let pop: String? }
+    /// La plaque et l'ambiance suivent l'écran affiché.
+    private func refreshSign() {
+        var pop: String?
+        if tab == .now, let s = sheet { if case .solution(let x) = s { pop = x.title } else { pop = "list" } }
+        guard let s: Sign = engine?.call("sign", SignIn(tab: tab.rawValue, pop: pop)) else { return }
+        if s != sign { sign = s }
+        if Look.shared.name != s.skin { withAnimation(.smooth(duration: 0.7)) { Look.shared.name = s.skin; Look.shared.skin = Skin.of(s.skin) } }
     }
     private func effectsOf(_ v: NightView) {
         if let m = v.moved { changed(m, v) }
@@ -276,7 +287,7 @@ enum Tab: String, CaseIterable, Identifiable {
         let over: String = v.ride.map { $0.left > 1 ? "\($0.left) arrêts" : "Prochain arrêt" } ?? v.turn?.over ?? (v.dinner != nil && v.title == "Bon appétit" ? "Chez Mr Zhang" : "")
         let title: String = v.turn?.text ?? v.title.replacingOccurrences(of: "Allez vers\u{00a0}: ", with: "")
         if (v.id == "go" || v.id == "back"), v.kpi.count > 1 { clock = v.kpi[1].first }          // heure d'arrivée, en grand
-        return Live(step: v.id, index: v.index, total: v.total, over: over, title: title, short: short, symbol: symbol, angle: join ? nil : v.turn?.deg, line: lines[v.id], start: nil, end: end, endLabel: label, clock: clock, facts: facts(v), action: frozen ? "" : v.main, warn: v.warn.first, mood: v.mood, progress: v.progress ?? 0.5)
+        return Live(step: v.id, index: v.index, total: v.total, over: over, title: title, short: short, symbol: symbol, angle: join ? nil : v.turn?.deg, line: lines[v.id], start: nil, end: end, endLabel: label, clock: clock, facts: facts(v), action: frozen ? "" : v.main, warn: v.warn.first, mood: v.mood, progress: v.progress ?? 0.5, skin: v.sign.skin, top: v.sign.top, name: v.sign.name, caps: v.sign.caps, dist: v.sign.dist, at: v.at)
     }
     private func facts(_ v: NightView) -> [NightAttributes.Fact] {
         typealias F = NightAttributes.Fact

@@ -49,6 +49,8 @@ struct Input: Encodable { var now: Double, wall: Double, preview: Bool, pos: [Do
 /// Position filtrée et calée sur la rue par le moteur.
 struct Fixed: Decodable, Equatable { let p: [Double]; let acc: Double; let src: String; let on: Bool; let v: Double?; let wrong: Bool; let crs: Double? }
 struct Ride: Decodable, Equatable { let next: String; let left: Int; let dest: String }
+/// Ce qu'il faut chercher des yeux : la plaque de rue, la ligne, l'enseigne.
+struct Sign: Decodable, Equatable { let skin: String, top: String, name: String, caps: Bool, line: String?, icon: String?, big: String?, deg: Double?, dist: String? }
 struct Turn: Decodable, Equatable { let deg: Double; let icon: String?; let over: String; let text: String }
 struct Train: Decodable, Equatable, Identifiable { let m: Double; let t: String; let w: Int; let rt: Bool; var id: Double { m } }
 struct Trains: Decodable, Equatable { let line: String; let dir: String; let at: String; let list: [Train] }
@@ -61,7 +63,7 @@ struct Dinner: Decodable, Equatable { let since: String; let scen: [Scenario]; l
 struct Count: Decodable, Equatable { let to: Double; let label: String; let at: String }
 struct Step: Decodable, Equatable, Identifiable { let id: String; let t: String; let c: String; let state: String; let how: String; let at: String; let dur: String; let drift: Int }
 struct NightView: Decodable, Equatable {
-    let id: String, index: Int, total: Int, title: String, body: String, turn: Turn?, then: String, kpi: [[String]], warn: [String], main: String, target: [Double]?, route: String?
+    let id: String, index: Int, total: Int, title: String, sign: Sign, at: Double, body: String, turn: Turn?, then: String, kpi: [[String]], warn: [String], main: String, target: [Double]?, route: String?
     let trains: Trains?, station: StationInfo?, spot: SpotInfo?, dinner: Dinner?, count: Count?, progress: Double?, mood: String, line: String?, chain: [Step]
     let margin: Int?, homeAt: String, leaveAt: String?, latest: String, now: String, here: [Double], real: Bool, avenue: Double, guide: Bool, board: Double?, msg: String?, moved: String?, live: Bool, liveAt: Double?, lines: [String], ride: Ride?, aboard: Bool
 }

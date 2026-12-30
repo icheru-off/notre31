@@ -23,6 +23,12 @@ struct NightAttributes: ActivityAttributes {
         var warn: String?
         var mood: String
         var progress: Double
+        var skin: String            // couleurs du moment
+        var top: String             // la plaque : petite ligne, nom, capitales pour une rue
+        var name: String
+        var caps: Bool
+        var dist: String?
+        var at: Double              // position sur le ruban, de 0 à 1
     }
     var name: String
 }
