@@ -18,14 +18,14 @@ struct NightMap: View {
                 if let g = night.geo {
                     MapPolygon(coordinates: g.zone.map(\.coord)).foregroundStyle(Color.lanterne.opacity(0.15)).stroke(Color.lanterne, style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
                     ForEach(lines, id: \.self) { k in if let l = g.lines[k] { MapPolyline(coordinates: l.g.map(\.coord)).stroke(Color.line(l.line).opacity(0.75), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)) } }
-                    if let r = route, let c = g.routes[r]?.map(\.coord) { MapPolyline(coordinates: c).stroke(Color.nuit, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)).mapOverlayLevel(level: .aboveLabels); MapPolyline(coordinates: c).stroke(Color.or, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)).mapOverlayLevel(level: .aboveLabels) }
+                    if let r = route, let c = g.routes[r]?.map(\.coord) { MapPolyline(coordinates: c).stroke(Color.nuit, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)); MapPolyline(coordinates: c).stroke(Color.or, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)) }
                 }
                 ForEach(pins) { p in Annotation(p.title, coordinate: p.p) { PinDot(pin: p) }.annotationTitles(p.title.isEmpty ? .hidden : .automatic) }
                 if let v = night.view, v.real || night.preview != nil { Annotation("", coordinate: v.here.coord) { MeDot(real: v.real) }.annotationTitles(.hidden) }
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
             .mapControlVisibility(.hidden)
-            .overlay { if night.effects { effects(proxy) } }
+            .overlay { effects(proxy) }
             .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in if !free { free = true } })
         }
         .overlay(alignment: .topTrailing) {
@@ -107,7 +107,7 @@ struct NightMap: View {
 
     // MARK: calque animé
     private func effects(_ proxy: MapProxy) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: phase == .background)) { t in
+        TimelineView(.animation(minimumInterval: night.effects ? 1 / 30 : 1 / 12, paused: phase == .background)) { t in
             Canvas { g, s in fx.draw(&g, s, t.date, proxy, night, lines, route) }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -141,6 +141,8 @@ struct MeDot: View {
         guard let v = n.view, let geo = n.geo else { return }
         let dt = fire.dt(d), t = d.timeIntervalSinceReferenceDate, a = CLLocationCoordinate2D(latitude: 48.87345, longitude: 2.2962), b = CLLocationCoordinate2D(latitude: 48.86930, longitude: 2.3098)
         func pt(_ c: CLLocationCoordinate2D) -> CGPoint? { proxy.convert(c, to: .local) }
+        if let r = route, let line = geo.routes[r], line.count > 2 { road(&g, s, line.map { pt($0.coord) }) }   // par-dessus les immeubles en 3D
+        guard n.effects else { return }
         if v.avenue > 0, let p0 = pt(a), let p1 = pt(b) {
             let len = hypot(p1.x - p0.x, p1.y - p0.y), nx = -(p1.y - p0.y) / max(1, len), ny = (p1.x - p0.x) / max(1, len), sc = len / 1100
             if len > 60, len < 4000 {
@@ -168,6 +170,16 @@ struct MeDot: View {
         let on = n.minute >= 0 && n.minute < 10
         if on, let p = pt(.init(latitude: 48.87379, longitude: 2.29504)) { fire.next -= dt; if fire.next < 0 { fire.launch(p.x + .random(in: -46...46), p.y, p.y - .random(in: 46...128), false); fire.next = .random(in: 0.2...0.6) } }
         if on || !fire.ps.isEmpty { fire.draw(&g, dt) }
+    }
+    /// Le tracé est redessiné au-dessus de la carte : MapKit le cacherait derrière les immeubles.
+    private func road(_ g: inout GraphicsContext, _ s: CGSize, _ pts: [CGPoint?]) {
+        var path = Path(), open = false
+        for q in pts {
+            guard let p = q, p.x.isFinite, p.y.isFinite, abs(p.x) < s.width * 4, abs(p.y) < s.height * 4 else { open = false; continue }
+            if open { path.addLine(to: p) } else { path.move(to: p); open = true }
+        }
+        g.stroke(path, with: .color(Color.nuit), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+        g.stroke(path, with: .color(Color.or), style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round))
     }
     private static func at(_ l: [[Double]], _ f: Double) -> CLLocationCoordinate2D {
         var tot = 0.0, seg: [Double] = []; for i in 1..<l.count { let d = hypot(l[i][0] - l[i - 1][0], (l[i][1] - l[i - 1][1]) * 0.658); seg.append(d); tot += d }
