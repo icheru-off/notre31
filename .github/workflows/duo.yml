@@ -1,0 +1,49 @@
+name: Deux iPhone
+on:
+  push: { paths: [".github/workflows/duo.yml", "ios/App/Duo.swift"], branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: duo, cancel-in-progress: true }
+jobs:
+  duo:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1); [ -n "$X" ] && sudo xcode-select -s "$X"
+          brew install xcodegen >/dev/null 2>&1; cd ios && xcodegen generate
+      - name: Simulateurs
+        run: |
+          python3 - <<'P' >> $GITHUB_ENV
+          import json,subprocess
+          d=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
+          k=sorted([k for k in d if 'iOS' in k and d[k]],key=lambda k:[int(x) for x in k.split('iOS-')[1].split('-')])[-1]
+          l=[x for x in d[k] if 'iPhone' in x['name'] and 'SE' not in x['name']]
+          print('A='+l[0]['udid']); print('B='+l[1]['udid'])
+          P
+      - name: Compilation
+        run: |
+          cd ios; xcrun simctl boot $A; xcrun simctl boot $B
+          xcodebuild -project Notre31.xcodeproj -scheme Notre31 -configuration Debug -sdk iphonesimulator -destination "id=$A" -derivedDataPath build/sim build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -30; exit 1; }
+      - name: Démarrage
+        timeout-minutes: 15
+        run: xcrun simctl bootstatus $A -b >/dev/null; xcrun simctl bootstatus $B -b >/dev/null; sleep 40
+      - name: Liaison
+        timeout-minutes: 12
+        run: |
+          mkdir -p out; APP=$(find ios/build/sim/Build/Products -name Notre31.app -maxdepth 3 | head -1); ID=fr.fixitservice.notre31
+          for x in $A $B; do xcrun simctl install $x "$APP"; xcrun simctl privacy $x grant location $ID; done
+          xcrun simctl location $A set 48.86990,2.30090; xcrun simctl location $B set 48.87020,2.30130
+          (xcrun simctl launch --console-pty $A $ID -n31reset -n31preview -130 -n31duo > out/a.txt 2>&1 &) ; (xcrun simctl launch --console-pty $B $ID -n31reset -n31preview -130 -n31duo > out/b.txt 2>&1 &)
+          for i in 1 2 3 4 5 6; do sleep 20; grep -q "relié à" out/a.txt && grep -q "relié à" out/b.txt && break; done; sleep 12
+          xcrun simctl io $A screenshot out/a1.png; xcrun simctl io $B screenshot out/b1.png
+          xcrun simctl location $B set 48.87090,2.30240; sleep 12; xcrun simctl io $A screenshot out/a2.png
+          xcrun simctl terminate $B $ID || true; sleep 20; xcrun simctl io $A screenshot out/a3.png
+          (xcrun simctl launch --console-pty $B $ID -n31preview -130 -n31duo > out/b2.txt 2>&1 &); sleep 40; xcrun simctl io $A screenshot out/a4.png; xcrun simctl io $B screenshot out/b4.png
+          grep -h "N31 duo" out/*.txt | cut -c1-200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "duo-${{ matrix.os }}", path: "out/**\nios/build.log", retention-days: 3 }

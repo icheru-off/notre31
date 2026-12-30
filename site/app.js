@@ -319,12 +319,13 @@ function report(id, l) {
 }
 
 /* ---------- position et vitesse ---------- */
-let watch = null, fix = null, fixAt = 0;
+let watch = null, fixAt = 0;
 function geoStart() {
   if (S.geo === 'test' || watch !== null) return; if (!('geolocation' in navigator) || !window.isSecureContext) { S.geo = 'err'; return render(); }
   fixAt = Date.now(); watch = navigator.geolocation.watchPosition(p => {
-    const np = [p.coords.latitude, p.coords.longitude], t = Date.now(), moved = !C.pos || dist(C.pos, np) > 6, first = S.geo !== 'on'; C.pos = np; C.acc = p.coords.accuracy; fixAt = t; S.geo = 'on'; store.set('geo', 1);
-    if (['go', 'back', 'home'].includes(E.leg()) && C.acc < 35) { if (!fix) fix = { t, p: np }; else if (t - fix.t > 25000) { const v = dist(fix.p, np) * 1.08 / ((t - fix.t) / 60000); if (v > 28 && v < 125) C.speed = C.speed ? C.speed * .7 + v * .3 : 37 + v * .5; fix = { t, p: np }; } } else fix = null;
+    const co = p.coords, np = [co.latitude, co.longitude], t = Date.now(), id = E.leg(), first = S.geo !== 'on', old = C.pos;
+    const o = E.track.fix({ t: t / 1000, p: np, acc: co.accuracy, spd: co.speed === null ? -1 : co.speed, crs: co.heading === null || Number.isNaN(co.heading) ? -1 : co.heading }, C.guide && !C.preview && (id === 'go' || id === 'back') ? E.view().route : null);
+    C.pos = o.p; C.acc = o.acc; C.wrong = o.wrong; if (o.v) C.speed = o.v; fixAt = t; S.geo = 'on'; store.set('geo', 1); const moved = !old || dist(old, C.pos) > 4;
     if (moved || first) render();
   }, e => { S.geo = e.code === 1 ? 'no' : 'err'; if (e.code === 1) geoStop(); render(); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
 }
