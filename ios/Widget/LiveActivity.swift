@@ -82,7 +82,8 @@ struct CompactTime: View {
     let s: NightState
     var body: some View {
         Group {
-            if s.clock == nil, let e = s.end, e > Date.now, e.timeIntervalSinceNow < 3540 { Text(timerInterval: Date.now...e, countsDown: true).monospacedDigit().multilineTextAlignment(.center).frame(width: 54) }
+            if s.angle != nil || s.symbol == "mappin" { Text(s.short).frame(maxWidth: 62) }
+            else if s.clock == nil, let e = s.end, e > Date.now, e.timeIntervalSinceNow < 3540 { Text(timerInterval: Date.now...e, countsDown: true).monospacedDigit().multilineTextAlignment(.center).frame(width: 54) }
             else { Text(s.clock ?? s.short).frame(maxWidth: 62) }
         }
         .font(.fixedDisplay(13)).foregroundStyle(s.mood == "fire" ? Color.lanterne : Color.or).lineLimit(1).minimumScaleFactor(0.65)

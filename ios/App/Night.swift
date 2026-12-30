@@ -129,7 +129,7 @@ enum Tab: String, CaseIterable, Identifiable {
         if m == "fin" { finish(); return }
         save(); sheet = nil; buzz(.success); walkFrom = nil
         if m == "resto" { yum = false; say("Bien arrivés chez Mr Zhang") }
-        if !foreground, m != "resto" { Notifier.shared.now("step", v.title, v.body.isEmpty ? v.then : v.body) }
+        if !foreground, m != "resto", !LiveCenter.shared.running { Notifier.shared.now("step", v.title, v.body.isEmpty ? v.then : v.body) }
     }
     private func finish() {
         say("Bien rentrés. Bonne année !"); lastMsg = nil; yum = false; save(); buzz(.success)
@@ -141,7 +141,7 @@ enum Tab: String, CaseIterable, Identifiable {
         preview = nil; playing = false; manualPreview = false
         guard isNight, let v: NightView = engine.flatMap({ e in _ = e.raw("state", input); return e.call("start") }) else { return }
         location.start(); location.background = true; Notifier.shared.ask(); save(); view = v
-        LiveCenter.shared.start(state(v)); Notifier.shared.plan(v, self); liveOn = LiveCenter.shared.running; buzz(.success); tick()
+        LiveCenter.shared.start(state(v), asked: true); Notifier.shared.plan(v, self); liveOn = LiveCenter.shared.running; buzz(.success); tick()
     }
     func stop() { guard let v: NightView = engine?.call("stop") else { return }; save(); apply(v); LiveCenter.shared.end(); Notifier.shared.clear(); location.background = false; liveOn = false }
     /// Bouton principal, dans l'app ou depuis la Live Activity.
@@ -190,8 +190,8 @@ enum Tab: String, CaseIterable, Identifiable {
                 guard !Task.isCancelled, let self else { return }
                 var x = self.input; x.now = m; x.preview = true; x.pos = nil
                 let shown: NightView? = engine.call("state", x)
-                if let v = shown { let s = self.state(v, frozen: true); if i == 0 { LiveCenter.shared.start(s) } else { LiveCenter.shared.update(s, alert: false) } }
-                self.liveOn = true; self.tick(); try? await Task.sleep(for: .seconds(i == 0 ? 4 : 2.6))
+                if let v = shown { let s = self.state(v, frozen: true); if i == 0 { LiveCenter.shared.start(s, asked: true) } else { LiveCenter.shared.update(s, alert: false) } }
+                self.liveOn = true; self.tick(); try? await Task.sleep(for: .seconds(i == 0 ? 4 : 2.4))
             }
             self?.endTest()
         }
