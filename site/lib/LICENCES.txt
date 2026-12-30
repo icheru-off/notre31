@@ -1,4 +1,3 @@
 MapLibre GL JS 5.24.2, licence BSD 3-Clause, https://github.com/maplibre/maplibre-gl-js
-Unbounded, SIL Open Font License 1.1, https://github.com/w3f/unbounded
-Atkinson Hyperlegible Next, SIL Open Font License 1.1, https://github.com/googlefonts/atkinson-hyperlegible-next
+Geist, SIL Open Font License 1.1, https://github.com/vercel/geist-font
 Noto Sans, SIL Open Font License 1.1, https://github.com/notofonts

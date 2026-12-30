@@ -5,14 +5,14 @@ permissions: { contents: write }
 concurrency: { group: ilot, cancel-in-progress: true }
 jobs:
   build:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-14, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Outils
         run: |
-          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1); [ -n "$X" ] && sudo xcode-select -s "$X"
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1); [ -z "$X" ] && X=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | grep -vi beta | sort -V | tail -1); [ -n "$X" ] && sudo xcode-select -s "$X"
           xcodebuild -version; swift --version 2>&1 | head -2
           brew install xcodegen >/dev/null 2>&1; xcodegen --version
           xcrun simctl list devices available | grep -E "iPhone|iOS" | head -40
@@ -45,9 +45,11 @@ jobs:
           print(len(os.listdir('out/shots')))
           P
           cp build.log test.log out/ 2>/dev/null || true
+          xcrun simctl spawn $UDID log show --last 25m --style compact --predicate 'process CONTAINS "Notre31Live" OR (process == "chronod" AND eventMessage CONTAINS[c] "fixit") OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "fixitservice" AND eventMessage CONTAINS[c] "activity") OR (process == "ReportCrash")' 2>/dev/null | tail -c 6000000 > out/systeme.log || true
+          mkdir -p out/crash; cp ~/Library/Logs/DiagnosticReports/*31* out/crash/ 2>/dev/null || true; ls -la out/crash
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "ilot-${{ matrix.os }}", path: "ios/out/Notre31.ipa\nios/out/shots/**\nios/out/*.txt\nios/out/*.log", retention-days: 5 }
+        with: { name: "ilot-${{ matrix.os }}", path: "ios/out/Notre31.ipa\nios/out/shots/**\nios/out/*.txt\nios/out/*.log\nios/out/crash/**", retention-days: 5 }
       - name: Bilan
         if: steps.tests.outcome == 'failure'
         run: exit 1

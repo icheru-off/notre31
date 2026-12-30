@@ -69,10 +69,10 @@ function create(D) {
 
   /* ---------- étapes ---------- */
   const LEGS = [
-    { id: 'rdv', a: -400, h: -265, t: 'Rendez-vous à Jourdain', c: '#8D5E2A' }, { id: 'm11', a: -262, h: -260, t: 'Métro 11', c: '#8D5E2A' }, { id: 'corr', a: -258, h: -258, t: 'Changement à Belleville', c: '#1D77D0' },
-    { id: 'm2', a: -255, h: -255, t: 'Métro 2 vers Victor Hugo', c: '#1D77D0' }, { id: 'resto', a: -233, h: -230, t: 'Dîner chez Mr Zhang', c: '#FF6A55' }, { id: 'go', a: -130, h: -130, t: 'À pied vers les Champs', c: '#FFCB6B' },
-    { id: 'gate', a: -105, h: -105, t: 'Contrôle', c: '#FFCB6B' }, { id: 'place', a: -80, h: -80, t: 'Prendre place', c: '#FFCB6B' }, { id: 'show', a: -12, h: -10, t: 'Mapping et feu d\'artifice', c: '#FF6A55' },
-    { id: 'back', a: 11, h: 11, t: 'À pied vers le métro', c: '#FFCB6B' }, { id: 'metro', a: 50, h: 50, t: 'Métro du retour', c: '#1D77D0' }, { id: 'change', a: 84, h: 84, t: 'Changement à Nation', c: '#FFCE00' }, { id: 'home', a: 90, h: 90, t: 'Dernière marche', c: '#76E6B9' },
+    { id: 'rdv', a: -400, h: -265, t: 'Rendez-vous à Jourdain', c: '#A8743A' }, { id: 'm11', a: -262, h: -260, t: 'Métro 11', c: '#A8743A' }, { id: 'corr', a: -258, h: -258, t: 'Changement à Belleville', c: '#2F7BE0' },
+    { id: 'm2', a: -255, h: -255, t: 'Métro 2 vers Victor Hugo', c: '#2F7BE0' }, { id: 'resto', a: -233, h: -230, t: 'Dîner chez Mr Zhang', c: '#E2362B' }, { id: 'go', a: -130, h: -130, t: 'À pied vers les Champs', c: '#F4F6F8' },
+    { id: 'gate', a: -105, h: -105, t: 'Contrôle', c: '#FF7A1A' }, { id: 'place', a: -80, h: -80, t: 'Prendre place', c: '#8A5BFF' }, { id: 'show', a: -12, h: -10, t: 'Mapping et feu d\'artifice', c: '#8A5BFF' },
+    { id: 'back', a: 11, h: 11, t: 'À pied vers le métro', c: '#F4F6F8' }, { id: 'metro', a: 50, h: 50, t: 'Métro du retour', c: '#2F7BE0' }, { id: 'change', a: 84, h: 84, t: 'Changement à Nation', c: '#FFCE00' }, { id: 'home', a: 90, h: 90, t: 'Dernière marche', c: '#4C7BF0' },
   ];
   const IX = {}; LEGS.forEach((l, i) => { IX[l.id] = i; });
   const legByClock = n => { let r = LEGS[0].id; for (const l of LEGS) if (n >= l.a) r = l.id; return r; };
@@ -394,7 +394,7 @@ function create(D) {
     const r = D.routes[name], p = gpos();
     if (!p) return { left: r.d, turn: { deg: 0, over: `${mtr(r.d)}, ${Math.round(r.d / pace())} min`, text: cap(r.s[0][2]) }, then: 'Position introuvable pour l\'instant. Suivez les rues dans l\'ordre : ' + r.s.slice(1).map(x => x[2]).filter((x, i, a) => a.indexOf(x) === i).join(', ') + '.' };
     const a = along(r.g, p), left = a.total - a.cum;
-    if (a.off > 110) return { off: a.off, left: left + a.off * 1.3, turn: { deg: 0, icon: 'join', over: `À ${mtr(a.off)} du tracé`, text: first && a.cum < 40 ? first : 'Rejoignez le tracé doré' }, then: '' };
+    if (a.off > 110) return { off: a.off, left: left + a.off * 1.3, turn: { deg: 0, icon: 'join', over: `À ${mtr(a.off)} du tracé`, text: first && a.cum < 40 ? first : 'Rejoignez le tracé blanc' }, then: '' };
     const nx = r.s.find(x => x[0] > a.cum + 14 && x[1] !== 'tout droit'), cu = r.s.filter(x => x[0] <= a.cum + 14).pop() || r.s[0], af = nx && r.s[r.s.indexOf(nx) + 1];
     if (!nx) return { left, turn: { deg: 0, over: mtr(left), text: 'Tout droit jusqu\'au bout' }, then: `Arrivée : ${r.end}.` };
     return { left, turn: { deg: DEG[nx[1]] || 0, over: nx[0] - a.cum < 22 ? 'Maintenant' : 'Dans ' + mtr(nx[0] - a.cum), text: `${cap(nx[1])}, ${nx[2]}` }, then: `Vous suivez : ${cu[2]}.${af ? ` Ensuite, ${af[1]}, ${af[2]}.` : ''}` };
@@ -436,7 +436,7 @@ function create(D) {
       if (!x || g.planb) { v.title = 'Plan B : avenue Foch'; v.body = 'Les entrées sont fermées. L\'avenue Foch donne sur l\'Arc de l\'autre côté : vous verrez le feu, pas le mapping. Sans contrôle, à 2 km.'; v.target = PT.foch; v.main = 'On y est'; }
       else { v.title = `Contrôle, ${/^avenue/.test(x.n) ? x.n : 'rue ' + x.n}`; v.body = x.id === 'charron' ? 'Deux entrées à 50 m l\'une de l\'autre : Pierre-Charron et Lincoln. Prenez la file la plus courte, sac ouvert.' : 'Longez la rue François-Ier jusqu\'à cette entrée. Sac ouvert.'; v.kpi = [['~' + q + ' min', 'de file'], [hm(ch.legs[IX.gate].b), 'passés vers'], [ch.margin !== null ? dur(ch.margin) : '', 'de marge']]; }
     }
-    if (id === 'place') { const o = spotOptions()[0]; v.spot = o; v.title = o.inside ? 'Vous êtes bien placés' : 'Allez vers : ' + o.n; v.body = o.txt; v.target = o.p; v.main = 'On est placés'; v.kpi = [[o.arc + ' m', 'de l\'Arc'], [o.inside ? 'Sur place' : dur(walkMin(here(), o.p)), 'à pied'], [n < -10 ? dur(-10 - n) : 'En cours', 'avant le mapping']]; if (n < -10) v.count = { to: -10, label: 'avant le mapping' }; v.report = o.id; }
+    if (id === 'place') { const o = spotOptions()[0]; v.spot = o; v.title = o.inside ? 'Vous êtes bien placés' : 'Allez vers : ' + o.n; v.body = o.txt; v.target = o.p; v.main = 'On est placés'; v.kpi = [[o.arc + ' m', 'de l\'Arc'], [o.inside ? 'Sur place' : dur(walkMin(here(), o.p)), o.inside ? 'vous y êtes' : 'à pied']]; if (n < -10) v.count = { to: -10, label: 'avant le mapping' }; v.report = o.id; }
     if (id === 'show') { v.mood = 'fire'; v.target = PT.arc; v.title = n < -10 ? 'Tout commence bientôt' : n < 0 ? 'Le mapping est lancé' : n < 11 ? 'Bonne année 2027' : 'C\'était beau'; v.body = n < 0 ? 'Regardez l\'Arc. Le guidage du retour reprend tout seul après le feu.' : 'Votre sortie : avenue George-V, angle Christophe-Colomb.'; v.count = n < -10 ? { to: -10, label: 'avant le mapping' } : n < 0 ? { to: 0, label: 'avant minuit' } : null; v.main = 'On sort'; }
     if (id === 'back') {
       const o = C.preview && !C.guide ? pickQuiet() : pick(); v.main = 'On est à la station';
@@ -452,7 +452,7 @@ function create(D) {
       }
     }
     if (id === 'metro') {
-      const o = g.st ? { line: g.line, ride: g.ride, stop: g.stop, n: g.sn, direct: g.direct, id: g.st } : pickQuiet() || { line: '2', ride: 31, stop: 'Nation', n: 'Victor Hugo', id: 'victorhugo' }, s = g.board != null ? g.board : C.preview ? 52 : null;
+      const o = g.st ? { line: g.line, ride: g.ride, stop: g.stop, n: g.sn, direct: g.direct, id: g.st } : (C.preview ? null : pickQuiet()) || { line: '2', ride: 31, stop: 'Nation', n: 'Victor Hugo', id: 'victorhugo' }, s = g.board != null ? g.board : C.preview ? 52 : null;
       v.title = `Ligne ${o.line}, direction ${DIRN[o.line]}`; v.target = o.direct ? PT.belair : PT.nation; v.body = `Descendez à ${o.stop}.${o.line === '2' ? ' Le métro passe Étoile et Ternes sans s\'arrêter.' : ''}`; v.main = s === null ? 'On est dedans' : 'On est arrivés'; v.line = o.line;
       if (s !== null) { v.progress = clamp((n - s) / o.ride, 0, 1); v.count = { to: s + o.ride, label: 'avant ' + o.stop }; v.then = o.direct ? 'Ensuite, 11 min à pied.' : 'Ensuite, la 1 direction Château de Vincennes, un seul arrêt.'; }
       else if (STATIONS[o.id]) v.trains = { line: o.line, dir: DIRN[o.line], at: o.n, list: trainList(o.id, o.line, n) };
@@ -554,7 +554,39 @@ function create(D) {
     }
     return out;
   }
-  return { C, D, PT, STATIONS, SPOTS, GATES, LEGS, IX, LEVEL, DIRN, hm, dur, mtr, dist, along, alongAt, walkMin, crowd, srcTxt, risk, riskTxt, riskWhy, closure, shutByName, departures, trainList, homeOptions, anyRoute, spotOptions, chain, view, auto, move, next, start, startLeg, pick, leg, legByClock, here, gpos, planned, inParis, nearby, latestLeave, arriveIfLeave, queueAt, avenue, troubles, trouble, trains, live, infoOf, score, lastTxt, track, rideOf, stops, nrm, digest, FEEDS, MIDNIGHT };
+  /* ---------- la plaque : ce qu'il faut chercher des yeux, là, maintenant ---------- */
+  const STREET = /^(rue|avenue|place|boulevard|cours|quai) /i;
+  function sign(tab, pop) {
+    const o = (skin, top, name, x) => ({ skin, top, name: name.replace(/George V\b/, 'George\u00a0V').replace(/ Ier\b/, '\u00a0Ier'), caps: STREET.test(name), line: null, icon: null, big: null, deg: null, dist: null, ...x });
+    if (pop) return o('gate', pop === 'list' ? 'Dites ce qui se passe' : 'Voici quoi faire', pop === 'list' ? 'Un imprévu ?' : pop, { icon: 'alerte' });
+    if (tab === 'info') return o('rue', 'Fermetures et urgences', 'À savoir', { icon: 'info' });
+    if (tab === 'spot') { const a = spotOptions()[0]; return o('scene', a.inside ? 'Restez là' : 'Allez vers', a.inside ? 'Vous êtes bien placés' : a.n, { icon: 'drapeau' }); }
+    if (tab === 'home') { const a = homeOptions().list[0]; return a ? o('l' + a.line, 'Maison vers ' + hm(a.home), a.n, { line: String(a.line) }) : o('rue', 'Aucun métro conseillé', 'Porte Dauphine', { icon: 'pieton' }); }
+    if (!C.guide && !C.preview) return o('maison', 'Notre 31 décembre', 'Prêts pour la soirée ?', { big: '31' });
+    const v = view(), id = v.id, L = /^Ligne (\d+), direction (.+)$/.exec(v.title);
+    if (v.turn) {
+      const t = v.turn, now = t.over === 'Maintenant', d = (/[\d,\s\u00a0]*\d\s?k?m\b/.exec(t.over) || [''])[0].trim(), k = t.text.indexOf(', ');
+      if (t.icon === 'join') return o('rue', t.over, t.text, { icon: 'repere', dist: d });
+      const act = k > 0 ? t.text.slice(0, k) : 'Tout droit', nm = k > 0 ? t.text.slice(k + 2) : STREET.test(t.text) ? t.text : 'Jusqu\'au bout';
+      return o('rue', act, nm, { deg: t.deg, dist: now ? 'Ici' : d });
+    }
+    if (L) return o('l' + L[1], 'Direction', L[2], { line: L[1] });
+    if (id === 'rdv') return o('l11', 'Rendez-vous sur le quai', 'Jourdain', { line: '11' });
+    if (id === 'corr') return o('l2', 'Changez ici', 'Belleville', { line: '2' });
+    if (id === 'resto') return o('resto', v.title === 'Bon appétit' ? 'Chez Mr Zhang' : 'Mr Zhang', v.title, { icon: 'table' });
+    if (id === 'gate') { const k = v.title.search(/[,:] /); return o('gate', v.title.slice(0, k).trim(), v.title.slice(k + 2), { icon: 'controle' }); }
+    if (id === 'place') { const k = v.title.indexOf(': '); return o('scene', k > 0 ? 'Allez vers' : 'Restez là', k > 0 ? v.title.slice(k + 2) : v.title, { icon: 'drapeau' }); }
+    if (id === 'show') return o('scene', C.now < 0 ? 'Regardez l\'Arc' : C.now < 11 ? 'Champs-Élysées, minuit' : 'Direction la sortie', v.title, { icon: 'feu' });
+    if (id === 'home') return o('maison', v.title, 'Maison', { icon: 'maison' });
+    return o('rue', 'À pied', v.title, { icon: 'pieton' });
+  }
+  const SPAN = [-300, 110], RIBBON = LEGS.map((l, i) => ({ id: l.id, c: l.c, a: Math.max(SPAN[0], l.a), b: i + 1 < LEGS.length ? LEGS[i + 1].a : SPAN[1] }));
+  /* où en est-on sur le ruban : de 0 à 1, à l'échelle du temps */
+  function ribbonAt() {
+    const w = SPAN[1] - SPAN[0]; if (C.preview || !C.guide) return clamp((C.now - SPAN[0]) / w, 0, 1);
+    const i = IX[leg()], r = RIBBON[i], l = chain().legs[i], k = l && l.b > l.a ? clamp((C.now - l.a) / (l.b - l.a), 0, 1) : .5; return clamp((r.a + (r.b - r.a) * k - SPAN[0]) / w, 0, 1);
+  }
+  return { lvl, rideCount: id => { const r = rideOf(id); if (!r) return 0; return r.L.st.filter(x => x[1] > r.x0 + .01 && x[1] <= r.x1 + .01).length; }, sign, RIBBON, SPAN, ribbonAt, C, D, PT, STATIONS, SPOTS, GATES, LEGS, IX, LEVEL, DIRN, hm, dur, mtr, dist, along, alongAt, walkMin, crowd, srcTxt, risk, riskTxt, riskWhy, closure, shutByName, departures, trainList, homeOptions, anyRoute, spotOptions, chain, view, auto, move, next, start, startLeg, pick, leg, legByClock, here, gpos, planned, inParis, nearby, latestLeave, arriveIfLeave, queueAt, avenue, troubles, trouble, trains, live, infoOf, score, lastTxt, track, rideOf, stops, nrm, digest, FEEDS, MIDNIGHT };
 }
 root.N31Engine = { create };
 if (typeof module !== 'undefined' && module.exports) module.exports = { create };

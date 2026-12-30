@@ -23,7 +23,7 @@ function create(E) {
     return [R(0, [T('timeline', 6, 'dark', { title: 'Votre soirée', note: m == null ? null : (m > 0 ? dur(m) : 'Aucune') + ' de marge', tone: m == null ? 'mint' : m < 8 ? 'coral' : m < 25 ? 'amber' : 'mint', sub: v.leaveAt ? `Dernier départ du resto : ${v.latest}` : null,
       steps: v.chain.map(x => ({ id: x.id, at: x.at, t: x.t, c: x.c, state: x.state, note: x.state === 'done' ? (x.dur ? 'Fait en ' + x.dur : 'Fait') : [x.dur && x.dur !== '0 min' ? x.dur : '', x.how === 'direct' ? 'métro en direct' : x.how === 'estimé' ? 'selon la foule' : ''].filter(Boolean).join(', '), drift: x.state !== 'done' && Math.abs(x.drift) >= 4 ? Math.round(x.drift) : 0 })).concat({ id: 'maison', at: v.homeAt, t: 'Maison', c: '#FFFFFF', state: 'next', note: '', drift: 0 }) })], 0)];
   }
-  const foot = v => R(56, [v.i > 0 && (C.guide || C.preview) ? T('btn', 3, 'dark', { t: 'Étape précédente', a: 'prev' }) : null, live() ? T('btn', v.i > 0 ? 3 : 6, 'dark', { t: 'Quitter le guidage', a: 'stop' }) : v.i > 0 ? T('btn', 3, 'dark', { t: 'Un imprévu ?', a: 'trouble' }) : null], 0);
+  const foot = v => R(56, [v.i > 0 && (C.guide || C.preview) ? T('btn', live() ? 3 : 6, 'dark', { t: 'Étape précédente', a: 'prev' }) : null, live() ? T('btn', v.i > 0 ? 3 : 6, 'dark', { t: 'Quitter le guidage', a: 'stop' }) : null], 0);
   const say = (...t) => { const l = t.filter(Boolean); return l.length ? R(0, [T('text', 6, 'dark', { body: l.join(' ') })], 0) : null; };
 
   function now(o) {

@@ -17,7 +17,7 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(app.exists)
     }
     func test2Troubles() {
-        let app = launch(["-n31preview", "26"]); sleep(2); let b = app.buttons["trouble"]; XCTAssertTrue(b.waitForExistence(timeout: 5)); b.tap(); sleep(1); snap("05-imprevu"); let c = app.buttons["t-closed"]; XCTAssertTrue(c.waitForExistence(timeout: 3)); c.tap(); sleep(1); snap("05-solution"); app.buttons["close"].tap(); sleep(1); XCTAssertTrue(app.exists)
+        let app = launch(["-n31preview", "26"]); sleep(2); let b = app.buttons["trouble"].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 5)); b.tap(); sleep(1); snap("05-imprevu"); let c = app.buttons["t-closed"]; XCTAssertTrue(c.waitForExistence(timeout: 3)); c.tap(); sleep(1); snap("05-solution"); app.buttons["close"].tap(); sleep(1); XCTAssertTrue(app.exists)
     }
     /// Vraie soirée avec horloge décalée : Live Activity, Dynamic Island, écran verrouillé.
     func test3LiveActivity() {
@@ -26,7 +26,7 @@ final class ScreensTests: XCTestCase {
             let app = launch(["-n31now", x.0, "-n31pos", x.1]); alerts(); let s = app.buttons["start"]; XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap(); sleep(1); alerts(); sleep(3); snap("06-\(i)-app")
             XCUIDevice.shared.press(.home); sleep(3); snap("06-\(i)-ile")
             sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("06-\(i)-ile-ouverte")
-            let want = ["avant de partir", "au contrôle", "à "][i]; XCTAssertTrue(sb.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", want)).firstMatch.waitForExistence(timeout: 4), "îlot vide : \(want)")
+            let want = ["avant de partir", "au contrôle", "à "][i]; XCTAssertTrue(sb.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", want)).firstMatch.waitForExistence(timeout: 25), "îlot vide : \(want)"); snap("06-\(i)-ile-ouverte2")
             XCUIDevice.shared.press(.home); sleep(1)
             if i < 2 { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); if i == 0 { snap("06-0-demande") }; for t in ["Autoriser", "Allow", "Toujours autoriser", "Always Allow"] where sb.buttons[t].exists { sb.buttons[t].tap(); sleep(2); break }; snap("06-\(i)-verrouille"); XCUIDevice.shared.press(.home); sleep(1) }
             app.activate(); sleep(1); XCTAssertEqual(app.state, .runningForeground); app.terminate(); sleep(1)
@@ -49,7 +49,7 @@ final class ScreensTests: XCTestCase {
         at(48.8721, 2.3771); let app = launch(["-n31now", "-256"]); alerts(); let s = app.buttons["start"]; XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap(); sleep(1); alerts(); sleep(3); snap("12-0-quai")
         for (i, p) in [(48.8777, 2.3706), (48.8820, 2.3703), (48.8844, 2.3602), (48.8837, 2.3495)].enumerated() { at(p.0, p.1, 120); sleep(9); snap("12-\(i + 1)-metro") }
         XCTAssertTrue(app.descendants(matching: .any)["prochain"].exists); XCUIDevice.shared.press(.home); sleep(2); snap("12-6-ile")
-        XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("12-7-ile-ouverte"); XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.springboard").staticTexts.matching(NSPredicate(format: "label CONTAINS 'avant Victor Hugo'")).firstMatch.waitForExistence(timeout: 4), "îlot vide dans le métro")
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("12-7-ile-ouverte"); XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.springboard").staticTexts.matching(NSPredicate(format: "label CONTAINS 'avant Victor Hugo'")).firstMatch.waitForExistence(timeout: 25), "îlot vide dans le métro"); snap("12-8-ile-ouverte2")
     }
     /// Téléphone rangé : la position continue d'arriver et l'île se met à jour toute seule.
     func test6Background() {

@@ -12,6 +12,7 @@ struct RootView: View {
                     Grid2(width: g.size.width, height: g.size.height + g.safeAreaInsets.bottom - bottom - 76)
                     TabPill().padding(.horizontal, 12).padding(.top, 10).padding(.bottom, bottom)
                 }.ignoresSafeArea(edges: .bottom)
+                Color.fond.frame(height: g.safeAreaInsets.top).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: .top).allowsHitTesting(false)      // rien ne défile sous l'heure
                 if night.bigMap { MapPanel(big: true).clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous)).padding(.horizontal, 12).padding(.top, 4).frame(height: g.size.height + g.safeAreaInsets.bottom - bottom - 76).transition(.scale(scale: 0.9).combined(with: .opacity)) }
                 if let t = night.toast { Text(t).font(.t(16, .semi)).tracking(-0.2).multilineTextAlignment(.center).foregroundStyle(Color.fond).padding(.horizontal, 20).padding(.vertical, 14).background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous)).shadow(color: .black.opacity(0.5), radius: 18, y: 10).padding(.horizontal, 20).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 66).transition(.move(edge: .bottom).combined(with: .opacity)).id(t).allowsHitTesting(false) }
             }

@@ -20,8 +20,8 @@ struct Tint: Equatable {
     init(_ bg: String, _ ink: String, _ soft: String, _ rail: String) { self.bg = Color(hex: bg); self.ink = Color(hex: ink); self.soft = Color(hex: soft); self.rail = Color(hex: rail) }
     static let all: [String: Tint] = [
         "dark": Tint("#1B1C27", "#FFFFFF", "#B4B6C6", "#34364A"), "white": Tint("#FFFFFF", "#0A0A10", "#3B3C4C", "#DCDDE8"), "map": Tint("#1B1C24", "#FFFFFF", "#B4B6C6", "#34364A"),
-        "violet": Tint("#5B2BE8", "#FFFFFF", "#E3DAFF", "#7C55F0"), "lilac": Tint("#C9B8FF", "#1B0B4B", "#33206F", "#AD97F2"), "blue": Tint("#2B5CFF", "#FFFFFF", "#DCE5FF", "#5A80FF"),
-        "mint": Tint("#3DF0A6", "#05261A", "#0B4430", "#1FC584"), "amber": Tint("#FFC53D", "#2A1600", "#4F3000", "#E0A51C"), "coral": Tint("#FF4655", "#FFFFFF", "#FFE3E5", "#FF7A85"),
+        "violet": Tint("#5B2BE8", "#FFFFFF", "#E3DAFF", "#7C55F0"), "lilac": Tint("#C9B8FF", "#1B0B4B", "#33206F", "#AD97F2"), "blue": Tint("#2B5CFF", "#FFFFFF", "#F2F5FF", "#5A80FF"),
+        "mint": Tint("#3DF0A6", "#05261A", "#0B4430", "#1FC584"), "amber": Tint("#FFC53D", "#2A1600", "#4F3000", "#E0A51C"), "coral": Tint("#FF4655", "#2B0308", "#4A0810", "#E02E3E"),
         "orange": Tint("#FF8A3D", "#2B1000", "#4F2205", "#E06F22"), "pink": Tint("#FF5FA2", "#2E0317", "#570A2F", "#F03C88"),
         "l1": Tint("#FFCE00", "#241B00", "#4A3900", "#DDB200"), "l6": Tint("#82DC73", "#08250A", "#164418", "#5DBD4D"), "l9": Tint("#D2D200", "#222200", "#454500", "#B0B000"), "l11": Tint("#8F5F2C", "#FFFFFF", "#FBEBDA", "#B07E48"),
     ]
