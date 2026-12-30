@@ -51,7 +51,7 @@ jobs:
           xcrun simctl location $UDID set 48.86990,2.30090; xcrun simctl location $B set 48.87020,2.30130
           xcrun simctl launch --stderr=$PWD/out/duo-a.txt --stdout=/dev/null $UDID fr.fixitservice.notre31 -n31reset -n31preview -130 -n31duo; xcrun simctl launch --stderr=$PWD/out/duo-b.txt --stdout=/dev/null $B fr.fixitservice.notre31 -n31reset -n31preview -130 -n31duo
           sleep 35; xcrun simctl io $UDID screenshot out/shots/13-duo-a.png; xcrun simctl io $B screenshot out/shots/13-duo-b.png
-grep -hE 'N31 duo|MC|denied' out/duo-a.txt out/duo-b.txt | cut -c1-240 | tail -30 || true
+          grep -hE 'N31 duo|MC|denied' out/duo-a.txt out/duo-b.txt | cut -c1-240 | tail -30 || true
           xcrun simctl terminate $B fr.fixitservice.notre31; sleep 12; xcrun simctl io $UDID screenshot out/shots/13-duo-perdu.png
       - name: Captures
         if: always()
