@@ -91,7 +91,7 @@ struct TrainsRow: View {
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(alignment: .firstTextBaseline, spacing: 3) { Text(x.w < 1 ? "À quai" : x.w < 60 ? "\(x.w)" : x.t).font(.display(i == 0 ? (x.w < 1 ? 38 : 48) : x.w < 1 ? 25 : 31)).contentTransition(.numericText()); if x.w >= 1, x.w < 60 { Text("min").font(.text(15, .semibold)) } }.foregroundStyle(Color.led)
                             Text(x.w < 60 ? x.t : "prévu").font(.text(14.5)).foregroundStyle(Color.gris)
-                        }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).layoutPriority(i == 0 ? 1 : 0).transition(.opacity)
+                        }.lineLimit(1).fixedSize().frame(minWidth: i == 0 ? 92 : 0, maxWidth: i == 0 ? nil : .infinity, alignment: .leading).transition(.opacity)
                     }
                 }.animation(.spring(duration: 0.5), value: t.list)
             }

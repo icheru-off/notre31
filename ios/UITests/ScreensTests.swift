@@ -26,6 +26,7 @@ final class ScreensTests: XCTestCase {
             let app = launch(["-n31now", x.0, "-n31pos", x.1]); alerts(); let s = app.buttons["start"]; XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap(); sleep(1); alerts(); sleep(3); snap("06-\(i)-app")
             XCUIDevice.shared.press(.home); sleep(3); snap("06-\(i)-ile")
             sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("06-\(i)-ile-ouverte")
+            let want = ["avant de partir", "au contrôle", "à "][i]; XCTAssertTrue(sb.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", want)).firstMatch.waitForExistence(timeout: 4), "îlot vide : \(want)")
             XCUIDevice.shared.press(.home); sleep(1)
             if i < 2 { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); if i == 0 { snap("06-0-demande") }; for t in ["Autoriser", "Allow", "Toujours autoriser", "Always Allow"] where sb.buttons[t].exists { sb.buttons[t].tap(); sleep(2); break }; snap("06-\(i)-verrouille"); XCUIDevice.shared.press(.home); sleep(1) }
             app.activate(); sleep(1); XCTAssertEqual(app.state, .runningForeground); app.terminate(); sleep(1)
@@ -48,7 +49,7 @@ final class ScreensTests: XCTestCase {
         at(48.8721, 2.3771); let app = launch(["-n31now", "-256"]); alerts(); let s = app.buttons["start"]; XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap(); sleep(1); alerts(); sleep(3); snap("12-0-quai")
         for (i, p) in [(48.8777, 2.3706), (48.8820, 2.3703), (48.8844, 2.3602), (48.8837, 2.3495)].enumerated() { at(p.0, p.1, 120); sleep(9); snap("12-\(i + 1)-metro") }
         XCTAssertTrue(app.staticTexts["prochain"].exists); XCUIDevice.shared.press(.home); sleep(2); snap("12-6-ile")
-        XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("12-7-ile-ouverte")
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("12-7-ile-ouverte"); XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.springboard").staticTexts.matching(NSPredicate(format: "label CONTAINS 'avant Victor Hugo'")).firstMatch.waitForExistence(timeout: 4), "îlot vide dans le métro")
     }
     /// Téléphone rangé : la position continue d'arriver et l'île se met à jour toute seule.
     func test6Background() {

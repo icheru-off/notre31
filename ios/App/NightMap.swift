@@ -1,6 +1,9 @@
 import MapKit
 import SwiftUI
 
+/// Ce que suit la caméra : le trajet, vous, vous et la boussole, ou rien quand on déplace la carte.
+enum MapFollow { case trip, me, compass, free }
+
 /// Carte 3D qui suit la marche, avec métros, foule et tracé animés par-dessus.
 struct NightMap: View {
     /// Bas de la plaque et haut de la feuille : la partie visible est entre les deux, centrée sur la carte.
@@ -11,14 +14,11 @@ struct NightMap: View {
     @Environment(\.scenePhase) private var phase
     @State private var cam: MapCameraPosition = .camera(MapCamera(centerCoordinate: .init(latitude: 48.8703, longitude: 2.2975), distance: 5200, heading: 0, pitch: 0))
     @State private var key = ""
-    @State private var mode: Follow = .trip
+    private var mode: MapFollow { get { night.follow } nonmutating set { night.follow = newValue } }
     @State private var north = 0.0               // orientation de la carte, pour le cône de direction
     @State private var fx = MapFX()
 
     struct Pin: Identifiable { let id: String; let p: CLLocationCoordinate2D; let title: String; var symbol: String?; var line: String?; var color: Color = .cobalt; var ink: Color = .white; var big = false; var spot: Bool = false; var round = false }
-
-    /// Ce que suit la caméra : le trajet, vous, vous et la boussole, ou rien quand on déplace la carte.
-    enum Follow { case trip, me, compass, free }
 
     var body: some View {
         MapReader { proxy in
@@ -42,10 +42,7 @@ struct NightMap: View {
             .onMapCameraChange(frequency: .continuous) { north = $0.camera.heading }
             .onChange(of: cam.positionedByUser) { _, u in if u { mode = .free } }
         }
-        .overlay(alignment: .topTrailing) {
-            MapKey(icon: ["location", "location.fill", "location.north.line.fill", "location"][[Follow.trip, .me, .compass, .free].firstIndex(of: mode) ?? 0], label: "Me recentrer", on: mode == .me || mode == .compass, action: recenter)
-                .padding(.trailing, 12).padding(.top, hang + 10).accessibilityIdentifier("recenter")
-        }
+        .onChange(of: night.recenterAsk) { recenter() }
         .onChange(of: night.shown) { if mode == .me || mode == .compass { follow() } }
         .onChange(of: night.heading) { if mode == .compass { follow() } }
         .onChange(of: camKey, initial: true) { follow() }
@@ -215,7 +212,7 @@ struct MeDot: View {
             let k = keys.joined(); if d.timeIntervalSince(setsAt) > (n.playing ? 0.09 : 0.2) || k != setsKey { setsAt = d; setsKey = k; sets = n.engine?.call("trains", In(keys: keys, now: n.preview.map { $0 + (n.playing ? 0 : (t * 0.15).truncatingRemainder(dividingBy: 3)) } ?? n.realMinute)) ?? [] }
             for set in sets { for x in set.t where x.count == 4 {
                 guard let p = pt(.init(latitude: x[0], longitude: x[1])), let q = pt(.init(latitude: x[2], longitude: x[3])), p.x > -30, p.y > -30, p.x < s.width + 30, p.y < s.height + 30 else { continue }
-                var c = g; c.translateBy(x: p.x, y: p.y); c.rotate(by: .radians(atan2(q.y - p.y, q.x - p.x)))
+                var c = m; c.translateBy(x: p.x, y: p.y); c.rotate(by: .radians(atan2(q.y - p.y, q.x - p.x)))
                 c.fill(Path(roundedRect: CGRect(x: -13, y: -5.5, width: 26, height: 11), cornerRadius: 5.5), with: .color(.email)); c.fill(Path(roundedRect: CGRect(x: -11, y: -3.5, width: 22, height: 7), cornerRadius: 3.5), with: .color(.line(set.line))); c.fill(Path(ellipseIn: CGRect(x: 6, y: -1.8, width: 3.6, height: 3.6)), with: .color(.white))
             } }
         }

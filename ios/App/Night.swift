@@ -41,6 +41,9 @@ enum Tab: String, CaseIterable, Identifiable {
     private(set) var heading: Double?           // boussole
     var voice = UserDefaults.standard.bool(forKey: "voice") { didSet { UserDefaults.standard.set(voice, forKey: "voice"); if voice { speaker.say("Consignes à voix haute activées.") } else { speaker.stop() } } }
     var duoOpen = false
+    var follow: MapFollow = .trip             // ce que suit la carte
+    private(set) var recenterAsk = 0          // un appui sur le bouton recentrer
+    func recenter() { recenterAsk += 1 }
     var speed: Double? { me?.v }
     private(set) var minute: Double = 0
     private(set) var liveOn = false

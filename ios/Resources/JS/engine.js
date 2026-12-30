@@ -436,7 +436,7 @@ function create(D) {
       if (!x || g.planb) { v.title = 'Plan B : avenue Foch'; v.body = 'Les entrées sont fermées. L\'avenue Foch donne sur l\'Arc de l\'autre côté : vous verrez le feu, pas le mapping. Sans contrôle, à 2 km.'; v.target = PT.foch; v.main = 'On y est'; }
       else { v.title = `Contrôle, ${/^avenue/.test(x.n) ? x.n : 'rue ' + x.n}`; v.body = x.id === 'charron' ? 'Deux entrées à 50 m l\'une de l\'autre : Pierre-Charron et Lincoln. Prenez la file la plus courte, sac ouvert.' : 'Longez la rue François-Ier jusqu\'à cette entrée. Sac ouvert.'; v.kpi = [['~' + q + ' min', 'de file'], [hm(ch.legs[IX.gate].b), 'passés vers'], [ch.margin !== null ? dur(ch.margin) : '', 'de marge']]; }
     }
-    if (id === 'place') { const o = spotOptions()[0]; v.spot = o; v.title = o.inside ? 'Vous êtes bien placés' : 'Allez vers : ' + o.n; v.body = o.txt; v.target = o.p; v.main = 'On est placés'; v.kpi = [[o.arc + ' m', 'de l\'Arc'], [o.inside ? 'Sur place' : dur(walkMin(here(), o.p)), 'à pied'], [n < -10 ? dur(-10 - n) : 'En cours', 'avant le mapping']]; if (n < -10) v.count = { to: -10, label: 'avant le mapping' }; v.report = o.id; }
+    if (id === 'place') { const o = spotOptions()[0]; v.spot = o; v.title = o.inside ? 'Vous êtes bien placés' : 'Allez vers : ' + o.n; v.body = o.txt; v.target = o.p; v.main = 'On est placés'; v.kpi = [[o.arc + ' m', 'de l\'Arc'], [o.inside ? 'Sur place' : dur(walkMin(here(), o.p)), o.inside ? 'vous y êtes' : 'à pied']]; if (n < -10) v.count = { to: -10, label: 'avant le mapping' }; v.report = o.id; }
     if (id === 'show') { v.mood = 'fire'; v.target = PT.arc; v.title = n < -10 ? 'Tout commence bientôt' : n < 0 ? 'Le mapping est lancé' : n < 11 ? 'Bonne année 2027' : 'C\'était beau'; v.body = n < 0 ? 'Regardez l\'Arc. Le guidage du retour reprend tout seul après le feu.' : 'Votre sortie : avenue George-V, angle Christophe-Colomb.'; v.count = n < -10 ? { to: -10, label: 'avant le mapping' } : n < 0 ? { to: 0, label: 'avant minuit' } : null; v.main = 'On sort'; }
     if (id === 'back') {
       const o = C.preview && !C.guide ? pickQuiet() : pick(); v.main = 'On est à la station';
@@ -559,7 +559,7 @@ function create(D) {
   function sign(tab, pop) {
     const o = (skin, top, name, x) => ({ skin, top, name: name.replace(/George V\b/, 'George\u00a0V').replace(/ Ier\b/, '\u00a0Ier'), caps: STREET.test(name), line: null, icon: null, big: null, deg: null, dist: null, ...x });
     if (pop) return o('gate', pop === 'list' ? 'Dites ce qui se passe' : 'Voici quoi faire', pop === 'list' ? 'Un imprévu ?' : pop, { icon: 'alerte' });
-    if (tab === 'info') return o('rue', 'Fermetures, contrôle, urgences', 'À savoir', { icon: 'info' });
+    if (tab === 'info') return o('rue', 'Fermetures et urgences', 'À savoir', { icon: 'info' });
     if (tab === 'spot') { const a = spotOptions()[0]; return o('scene', a.inside ? 'Restez là' : 'Allez vers', a.inside ? 'Vous êtes bien placés' : a.n, { icon: 'drapeau' }); }
     if (tab === 'home') { const a = homeOptions().list[0]; return a ? o('l' + a.line, 'Maison vers ' + hm(a.home), a.n, { line: String(a.line) }) : o('rue', 'Aucun métro conseillé', 'Porte Dauphine', { icon: 'pieton' }); }
     if (!C.guide && !C.preview) return o('maison', 'Notre 31 décembre', 'Prêts pour la soirée ?', { big: '31' });

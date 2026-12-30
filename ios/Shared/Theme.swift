@@ -78,7 +78,13 @@ struct Enamel: View {
 struct PlaqueName: View {
     let name: String, caps: Bool, width: CGFloat, height: CGFloat; var top: CGFloat = 62
     private var shown: String { caps ? name.uppercased(with: Locale(identifier: "fr_FR")) : name }
+    private static let known = NSCache<NSString, NSNumber>()        // une mesure par plaque suffit
     private var size: CGFloat {
+        let key: NSString = "\(shown)|\(Int(width))|\(Int(height))|\(Int(top))" as NSString
+        if let s = Self.known.object(forKey: key) { return CGFloat(s.doubleValue) }
+        let s = measure(); Self.known.setObject(NSNumber(value: Double(s)), forKey: key); return s
+    }
+    private func measure() -> CGFloat {
         let steps: [CGFloat] = [62, 56, 50, 46, 42, 38, 35, 32, 29, 26, 23, 20, 18, 16]
         for s in steps where s <= top {
             guard let f = UIFont(name: "N31Display-Bold", size: s) else { return min(top, 30) }
@@ -105,7 +111,7 @@ struct Ribbon: View {
             ZStack(alignment: .leading) {
                 HStack(spacing: 0) { ForEach(0..<Self.steps.count, id: \.self) { i in Rectangle().fill(Self.steps[i].1).opacity(i > index ? 0.42 : 1).frame(width: w * CGFloat(Self.steps[i].0 / 410)) } }
                     .frame(height: height).background(Color.zinc).clipShape(RoundedRectangle(cornerRadius: round ? height / 2 : 0))
-                Circle().fill(Color.email).overlay(Circle().strokeBorder(Color.noir, lineWidth: dot * 0.24)).frame(width: dot, height: dot).background(Circle().fill(Color.email).padding(-2.5)).offset(x: w * CGFloat(min(1, max(0, at))) - dot / 2)
+                Circle().fill(Color.email).overlay(Circle().strokeBorder(Color.noir, lineWidth: dot * 0.24)).frame(width: dot, height: dot).background(Circle().fill(Color.email).padding(-2.5)).offset(x: max(3, min(w - dot - 3, w * CGFloat(min(1, max(0, at))) - dot / 2)))
             }.frame(height: g.size.height)
         }
         .frame(height: height).accessibilityElement().accessibilityLabel("Étape \(index + 1) sur \(Self.steps.count)")

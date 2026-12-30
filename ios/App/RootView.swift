@@ -27,7 +27,13 @@ struct RootView: View {
                     SignView(height: sign)
                     HStack(alignment: .top) {
                         StatusPill(); Spacer(minLength: 0)
-                        if !scene.isEmpty { MapKey(icon: flat ? "sparkles" : "map", label: flat ? "Voir la scène" : "Voir la carte", dark: true) { withAnimation(.smooth(duration: 0.4)) { flat.toggle() } }.padding(.top, flat ? 58 : 0) }
+                        VStack(spacing: 8) {
+                            MapKey(icon: night.follow == .me ? "location.fill" : night.follow == .compass ? "location.north.line.fill" : "location", label: "Me recentrer", on: night.follow == .me || night.follow == .compass) {
+                                if !scene.isEmpty, !flat { night.follow = .trip; withAnimation(.smooth(duration: 0.4)) { flat = true } }      // la scène s'efface devant la carte
+                                night.recenter()
+                            }.accessibilityIdentifier("recenter")
+                            if !scene.isEmpty { MapKey(icon: flat ? "sparkles" : "map", label: flat ? "Voir la scène" : "Voir la carte", dark: true) { withAnimation(.smooth(duration: 0.4)) { flat.toggle() } }.accessibilityIdentifier("scene") }
+                        }
                     }
                 }
                 .padding(.horizontal, 12).padding(.top, inTop + 6)

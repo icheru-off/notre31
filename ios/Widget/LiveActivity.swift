@@ -146,7 +146,7 @@ struct LockView: View {
             HStack(spacing: 6) { left.frame(width: 62, height: 62); NamePlate(s: s, height: 62) }
             Ribbon(at: s.at, index: s.index, height: 8, dot: 16, round: true).padding(.horizontal, 4)
             HStack(spacing: 14) {
-                if walking { Facts(s: row, max: 2) } else { TimeBlock(s: s, size: 30, align: .leading).fixedSize(); Facts(s: row, max: long ? 1 : 2) }
+                if walking { Facts(s: row, max: 2) } else { TimeBlock(s: s, size: 30, align: .leading).frame(width: 106, alignment: .leading); Facts(s: row, max: long ? 1 : 2) }
                 Spacer(minLength: 0); NextButton(s: s).fixedSize()
             }
         }
