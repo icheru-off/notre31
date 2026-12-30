@@ -32,6 +32,15 @@ final class ScreensTests: XCTestCase {
             app.activate(); sleep(1); XCTAssertEqual(app.state, .runningForeground); app.terminate(); sleep(1)
         }
     }
+    /// Téléphone rangé : la position continue d'arriver et l'île se met à jour toute seule.
+    func test6Background() {
+        let path = [(48.86960, 2.28619), (48.86949, 2.28716), (48.86937, 2.28814), (48.86925, 2.28911), (48.86914, 2.29005), (48.86900, 2.29127)]
+        func go(_ p: (Double, Double)) { XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: .init(latitude: p.0, longitude: p.1), altitude: 40, horizontalAccuracy: 8, verticalAccuracy: 8, timestamp: Date())) }
+        go(path[0]); let app = launch(["-n31now", "-127"]); alerts(); let s = app.buttons["start"]; XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap(); sleep(1); alerts(); go(path[0]); sleep(4); snap("09-0-app")
+        XCUIDevice.shared.press(.home); sleep(2)
+        for (i, p) in path.enumerated().dropFirst() { go(p); sleep(9); snap("09-\(i)-fond") }
+        app.activate(); sleep(2); snap("09-9-retour"); XCTAssertEqual(app.state, .runningForeground)
+    }
     func test4Play() { let app = launch(["-n31preview", "-268"]); sleep(1); app.buttons["Jouer la soirée"].tap(); sleep(6); snap("07-lecture"); sleep(8); snap("07-lecture2"); XCTAssertEqual(app.state, .runningForeground) }
     func test5IslandTest() { let app = launch(["-n31tab", "info", "-n31preview", "-130"]); alerts(); let b = app.buttons["testIsland"]; XCTAssertTrue(b.waitForExistence(timeout: 5)); b.tap(); sleep(1); XCUIDevice.shared.press(.home); sleep(5); snap("08-essai-1"); sleep(6); snap("08-essai-2"); app.activate(); sleep(1); XCTAssertEqual(app.state, .runningForeground) }
 }
