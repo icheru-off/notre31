@@ -1,0 +1,53 @@
+name: Îlot
+on:
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: ilot, cancel-in-progress: true }
+jobs:
+  build:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1); [ -n "$X" ] && sudo xcode-select -s "$X"
+          xcodebuild -version; swift --version 2>&1 | head -2
+          brew install xcodegen >/dev/null 2>&1; xcodegen --version
+          xcrun simctl list devices available | grep -E "iPhone|iOS" | head -40
+      - name: Projet
+        run: cd ios && xcodegen generate
+      - name: Tests sur simulateur
+        timeout-minutes: 40
+        id: tests
+        continue-on-error: true
+        run: |
+          cd ios && set -o pipefail
+          D=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[(k,x['name'],x['udid']) for k,v in d.items() if 'iOS' in k for x in v if 'Pro' in x['name'] and 'iPhone' in x['name'] and 'Max' not in x['name']];l.sort(key=lambda a:([int(n) for n in a[0].split('iOS-')[1].split('-')],a[1]));print(l[-1][2]);print(l[-1],file=sys.stderr)")
+          echo "UDID=$D" >> $GITHUB_ENV
+          xcrun simctl boot $D || true; xcrun simctl bootstatus $D -b > /dev/null
+          xcrun simctl spawn $D defaults write -g AppleLanguages -array fr-FR; xcrun simctl spawn $D defaults write -g AppleLocale fr_FR; xcrun simctl shutdown $D; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null
+          xcrun simctl status_bar $D override --time 2026-12-31T21:52:00.000+00:00 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcodebuild -project Notre31.xcodeproj -scheme Notre31 -destination "id=$D" -derivedDataPath build/sim -resultBundlePath out/result.xcresult CODE_SIGNING_ALLOWED=NO -only-testing:Notre31UITests/ScreensTests/test3LiveActivity -only-testing:Notre31UITests/ScreensTests/test9Metro test > test.log 2>&1 || { grep -E "error:|failed|Fatal|crash" test.log | sort -u | cut -c1-320 | head -60; false; }
+          grep -E "Test Case.*(passed|failed)|Executed" test.log | tail -30
+      - name: Captures
+        if: always()
+        run: |
+          cd ios && mkdir -p out/shots && grep -E "Test Case.*(passed|failed)|Executed|error:" test.log > out/tests.txt || true
+          [ -d out/result.xcresult ] && xcrun xcresulttool export attachments --path out/result.xcresult --output-path out/att && python3 - <<'P'
+          import json,shutil,os,re
+          m=json.load(open('out/att/manifest.json'))
+          for t in m:
+              for a in t.get('attachments',[]):
+                  n=re.sub(r'[^\w. -]','',re.sub(r'_\d+_[0-9A-F-]{36}','',a.get('suggestedHumanReadableName',a['exportedFileName'])))
+                  if n.endswith(('.png','.ips','.txt')): shutil.copy('out/att/'+a['exportedFileName'],'out/shots/'+n)
+          print(len(os.listdir('out/shots')))
+          P
+          cp build.log test.log out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "ilot-${{ matrix.os }}", path: "ios/out/Notre31.ipa\nios/out/shots/**\nios/out/*.txt\nios/out/*.log", retention-days: 5 }
+      - name: Bilan
+        if: steps.tests.outcome == 'failure'
+        run: exit 1

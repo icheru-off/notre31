@@ -73,6 +73,9 @@ struct NamePlate: View {
     }
 }
 
+/// Un compte à rebours vivant est dessiné par le système, pas par l'app : il lui faut une police du système.
+extension Font { static func live(_ s: CGFloat) -> Font { .system(size: s, weight: .heavy).width(.compressed) } }
+
 struct Countdown: View {
     let s: NightState
     var body: some View {
@@ -86,7 +89,7 @@ struct TimeBlock: View {
     let s: NightState; let size: CGFloat; var align: HorizontalAlignment = .trailing
     var body: some View {
         VStack(alignment: align, spacing: 0) {
-            Countdown(s: s).font(.fixedDisplay(size)).foregroundStyle(Color.email).multilineTextAlignment(align == .trailing ? .trailing : .leading).lineLimit(1).minimumScaleFactor(0.6)
+            Countdown(s: s).font(.live(size)).foregroundStyle(Color.email).multilineTextAlignment(align == .trailing ? .trailing : .leading).lineLimit(1).minimumScaleFactor(0.6)
             Text(s.endLabel).font(.fixedText(13)).foregroundStyle(s.look.brume).lineLimit(1).minimumScaleFactor(0.75)
         }
     }
@@ -100,7 +103,7 @@ struct CompactTime: View {
             else if s.clock == nil, let e = s.end, e > Date.now, e.timeIntervalSinceNow < 3540 { Text(timerInterval: Date.now...e, countsDown: true).monospacedDigit().multilineTextAlignment(.center).frame(width: 48) }
             else { Text(s.clock ?? s.short).frame(maxWidth: 62) }
         }
-        .font(.fixedDisplay(18)).foregroundStyle(Color.email).lineLimit(1).minimumScaleFactor(0.65)
+        .font(.live(17)).foregroundStyle(Color.email).lineLimit(1).minimumScaleFactor(0.65)
     }
 }
 
