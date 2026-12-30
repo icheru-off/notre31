@@ -54,7 +54,7 @@ struct NowView: View {
             if !v.then.isEmpty { Soft(v.then).padding(.top, 12) }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                if v.title.hasPrefix("Ligne "), let i = v.title.firstIndex(of: ",") { let l = String(v.title[v.title.index(v.title.startIndex, offsetBy: 6)..<i]); LineBadge(line: l, size: 36).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 9 }; Head(v.title[v.title.index(i, offsetBy: 2)...].prefix(1).uppercased() + v.title[v.title.index(i, offsetBy: 3)...]) } else { Head(v.title) }
+                if v.title.hasPrefix("Ligne "), let i = v.title.firstIndex(of: ",") { let l = String(v.title[v.title.index(v.title.startIndex, offsetBy: 6)..<i]); LineBadge(line: l, size: 36).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 9 }; Head(rest(after: i)) } else { Head(v.title) }
             }
             if let c = v.count { BigCount(c: c).padding(.top, 14) }
             if let p = v.progress { GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Color.trait); Capsule().fill(Color.line(v.line ?? "2")).frame(width: max(12, g.size.width * p)) } }.frame(height: 12).padding(.top, 16).animation(.linear(duration: 1), value: p) }
@@ -62,11 +62,13 @@ struct NowView: View {
             if !v.then.isEmpty { Soft(v.then).padding(.top, 10) }
         }
     }
+    private func rest(after i: String.Index) -> String { let r = String(v.title[v.title.index(i, offsetBy: 2)...]); return r.prefix(1).uppercased() + String(r.dropFirst()) }
+    private func span(_ m: Int) -> String { m < 60 ? "\(m) min" : "\(m / 60) h \(String(format: "%02d", m % 60))" }
     private func dinner(_ d: Dinner) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack { Text("Si vous partez à…").font(.display(18)); Spacer(); LevelTag(n: d.crowdN, t: d.crowd) }.padding(.bottom, 6)
             ForEach(Array(d.scen.enumerated()), id: \.offset) { i, s in
-                HStack(alignment: .firstTextBaseline) { Text(s.leave).font(.display(16, false)).foregroundStyle(i == 0 ? Color.or : Color.craie).frame(width: 64, alignment: .leading); Text("en place \(s.place)").font(.text(16)); Spacer(); Text(s.margin > 0 ? "\(s.margin < 60 ? "\(s.margin) min" : "\(s.margin / 60) h \(String(format: "%02d", s.margin % 60))") de marge" : "trop tard").font(.text(14, .bold)).foregroundStyle(s.margin < 8 ? Color.lanterne : Color.menthe) }.lineLimit(1).minimumScaleFactor(0.8).padding(.vertical, 10)
+                HStack(alignment: .firstTextBaseline) { Text(s.leave).font(.display(16, false)).foregroundStyle(i == 0 ? Color.or : Color.craie).frame(width: 64, alignment: .leading); Text("en place \(s.place)").font(.text(16)); Spacer(); Text(s.margin > 0 ? span(s.margin) + " de marge" : "trop tard").font(.text(14, .bold)).foregroundStyle(s.margin < 8 ? Color.lanterne : Color.menthe) }.lineLimit(1).minimumScaleFactor(0.8).padding(.vertical, 10)
                 if i < d.scen.count - 1 { Rectangle().fill(Color.trait).frame(height: 1) }
             }
             Text("À table depuis \(d.since). La file au contrôle, qui s'allonge avec l'heure, est déjà comptée.").font(.text(15)).foregroundStyle(Color.brume).padding(.top, 6)
@@ -75,10 +77,22 @@ struct NowView: View {
     private var chain: some View {
         VStack(alignment: .leading, spacing: 0) {
             Sub("Votre soirée, recalculée")
-            if let m = v.margin { (Text(m > 0 ? (m < 60 ? "\(m) min" : "\(m / 60) h \(String(format: "%02d", m % 60))") : "Aucune").font(.display(16)) + Text(" de marge avant le mapping" + (v.leaveAt != nil ? ". Dernier départ du resto : \(v.latest)" : ""))).padding(.leading, 12).overlay(alignment: .leading) { Rectangle().fill(m < 8 ? Color.lanterne : m < 25 ? Color.or : Color.menthe).frame(width: 4) }.padding(.bottom, 16) }
+            if let m = v.margin { marginNote(m) }
             ForEach(Array(v.chain.enumerated()), id: \.element.id) { _, s in row(s) }
             row(Step(id: "maison", t: "Maison", c: "#76E6B9", state: "next", how: "", at: v.homeAt, dur: "", drift: 0), last: true)
         }
+    }
+    private func marginNote(_ m: Int) -> some View {
+        let tail: String = " de marge avant le mapping" + (v.leaveAt != nil ? ". Dernier départ du resto : \(v.latest)" : ""), c: Color = m < 8 ? .lanterne : m < 25 ? .or : .menthe
+        return (Text(m > 0 ? span(m) : "Aucune").font(.display(16)) + Text(tail)).padding(.leading, 12).overlay(alignment: .leading) { Rectangle().fill(c).frame(width: 4) }.padding(.bottom, 16)
+    }
+    private func note(_ s: Step) -> String {
+        if s.state == "done" { return s.dur.isEmpty ? "Fait" : "Fait en \(s.dur)" }
+        return [s.dur == "0 min" ? "" : s.dur, s.how == "direct" ? "métro en direct" : s.how == "estimé" ? "selon la foule" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+    private func drift(_ s: Step) -> Text {
+        guard s.state != "done", abs(s.drift) >= 4 else { return Text("") }
+        return Text("  \(s.drift > 0 ? "+" : "−")\(abs(s.drift)) min").font(.text(14, .bold)).foregroundStyle(s.drift > 0 ? Color.lanterne : Color.menthe)
     }
     private func row(_ s: Step, last: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 14) {
@@ -87,8 +101,8 @@ struct NowView: View {
                 Circle().fill(s.state == "now" ? Color.or : Color.fond).overlay(Circle().strokeBorder(s.state == "now" ? Color.craie : Color(hex: s.c), lineWidth: 5)).frame(width: 22, height: 22).padding(.top, 2)
             }.frame(width: 24)
             VStack(alignment: .leading, spacing: 0) {
-                (Text(s.at).font(.display(15, false)) + Text("  " + s.t).font(.text(18)) + Text(s.state != "done" && abs(s.drift) >= 4 ? "  \(s.drift > 0 ? "+" : "−")\(abs(s.drift)) min" : "").font(.text(14, .bold)).foregroundStyle(s.drift > 0 ? Color.lanterne : Color.menthe)).fixedSize(horizontal: false, vertical: true)
-                Text(s.state == "done" ? (s.dur.isEmpty ? "Fait" : "Fait en \(s.dur)") : [s.dur == "0 min" ? "" : s.dur, s.how == "direct" ? "métro en direct" : s.how == "estimé" ? "selon la foule" : ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(.text(15)).foregroundStyle(Color.brume)
+                (Text(s.at).font(.display(15, false)) + Text("  " + s.t).font(.text(18)) + drift(s)).fixedSize(horizontal: false, vertical: true)
+                Text(note(s)).font(.text(15)).foregroundStyle(Color.brume)
             }.padding(.bottom, 16)
         }.opacity(s.state == "done" ? 0.55 : 1).accessibilityElement(children: .combine)
     }

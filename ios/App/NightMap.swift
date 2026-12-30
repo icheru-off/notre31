@@ -6,7 +6,8 @@ struct NightMap: View {
     @Environment(Night.self) private var night
     @Environment(\.scenePhase) private var phase
     @State private var cam: MapCameraPosition = .camera(MapCamera(centerCoordinate: .init(latitude: 48.8703, longitude: 2.2975), distance: 5200, heading: 0, pitch: 0))
-    @State private var key = "", free = false, shown: CLLocationCoordinate2D?
+    @State private var key = ""
+    @State private var free = false
     @State private var fx = MapFX()
 
     struct Pin: Identifiable { let id: String; let p: CLLocationCoordinate2D; let title: String; var symbol: String?; var line: String?; var color: Color = .or; var ink: Color = .or2; var big = false; var spot: Bool = false }

@@ -56,5 +56,5 @@ const api = {
   along(i) { const g = D.routes[i.route].g, a = E.along(g, i.p), at = u => E.alongAt(g, Math.min(1, (a.cum + u) / a.total)); return { off: a.off, left: a.total - a.cum, ahead: at(95), centre: at(40) }; },
   path(i) { const g = D.routes[i.route].g; return E.alongAt(g, i.f); },
 };
-root.n31 = (name, arg) => JSON.stringify({ v: api[name](arg === undefined || arg === '' ? undefined : JSON.parse(arg)) ?? null });
+root.n31 = (name, arg) => JSON.stringify({ v: api[name](arg === undefined || arg === '' ? undefined : JSON.parse(arg)) ?? null }).replace(/ ([:;!?»%])/g, '\u00a0$1');
 })(globalThis);

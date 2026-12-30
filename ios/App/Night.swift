@@ -41,14 +41,17 @@ enum Tab: String, CaseIterable, Identifiable {
 
     enum Sheet: Equatable { case list([Trouble]); case solution(Solution) }
 
-    private var clockShift: TimeInterval = 0
-    private var fixedPos: [Double]?
-    private var timer: Timer?
-    private var lastMsg: String?, yum = false, lastTitle = ""
-    private var walkFrom: (t: Date, p: CLLocationCoordinate2D)?
-    private var playTask: Task<Void, Never>?, toastTask: Task<Void, Never>?, testTask: Task<Void, Never>?
-    private var bg: UIBackgroundTaskIdentifier = .invalid
-    private var foreground = true
+    @ObservationIgnored private var clockShift: TimeInterval = 0
+    @ObservationIgnored private var fixedPos: [Double]?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastMsg: String?
+    @ObservationIgnored private var yum = false
+    @ObservationIgnored private var walkFrom: (t: Date, p: CLLocationCoordinate2D)?
+    @ObservationIgnored private var playTask: Task<Void, Never>?
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+    @ObservationIgnored private var testTask: Task<Void, Never>?
+    @ObservationIgnored private var bg: UIBackgroundTaskIdentifier = .invalid
+    @ObservationIgnored private var foreground = true
 
     // MARK: horloge
     var now: Date { Date.now.addingTimeInterval(clockShift) }
@@ -86,7 +89,7 @@ enum Tab: String, CaseIterable, Identifiable {
         tick(); Task { await feed.refresh(force: true) }
     }
 
-    private var beat = 0
+    @ObservationIgnored private var beat = 0
     private func second() {
         beat += 1
         if preview != nil, isNight == false { if beat % 5 == 0 { tick() }; return }
@@ -94,7 +97,7 @@ enum Tab: String, CaseIterable, Identifiable {
         if beat % (foreground ? 2 : 5) == 0 { tick() }
         if beat % 5 == 0 { Task { await feed.refresh() } }
     }
-    private(set) var manualPreview = false
+    @ObservationIgnored private(set) var manualPreview = false
 
     // MARK: moteur
     private var input: Input {
@@ -186,7 +189,8 @@ enum Tab: String, CaseIterable, Identifiable {
             for (i, m) in [-264.0, -248, -170, -92, -82, -30, 0.5, 26, 62, 92].enumerated() {
                 guard !Task.isCancelled, let self else { return }
                 var x = self.input; x.now = m; x.preview = true; x.pos = nil
-                if let v: NightView = engine.call("state", x) { let s = self.state(v, frozen: true); if i == 0 { LiveCenter.shared.start(s) } else { LiveCenter.shared.update(s, alert: false) } }
+                let shown: NightView? = engine.call("state", x)
+                if let v = shown { let s = self.state(v, frozen: true); if i == 0 { LiveCenter.shared.start(s) } else { LiveCenter.shared.update(s, alert: false) } }
                 self.liveOn = true; self.tick(); try? await Task.sleep(for: .seconds(i == 0 ? 4 : 2.6))
             }
             self?.endTest()
@@ -223,21 +227,32 @@ enum Tab: String, CaseIterable, Identifiable {
     }
 
     // MARK: Live Activity
-    func state(_ v: NightView, frozen: Bool = false) -> NightAttributes.ContentState {
-        let icons = ["rdv": "person.2.fill", "corr": "arrow.triangle.swap", "resto": "fork.knife", "go": "arrow.up", "gate": "shield.lefthalf.filled", "place": "mappin.and.ellipse", "show": "sparkles", "back": "arrow.up", "home": "house.fill"]
-        let line = ["m11": "11", "m2": "2", "metro": v.line ?? "2", "change": "1"][v.id]
+    private static let icons: [String: String] = ["rdv": "person.2.fill", "corr": "arrow.triangle.swap", "resto": "fork.knife", "go": "arrow.up", "gate": "shield.lefthalf.filled", "place": "mappin.and.ellipse", "show": "sparkles", "back": "arrow.up", "home": "house.fill"]
+    typealias Live = NightAttributes.ContentState
+    func state(_ v: NightView, frozen: Bool = false) -> Live {
+        let lines: [String: String] = ["m11": "11", "m2": "2", "metro": v.line ?? "2", "change": "1"]
         var short = v.now, label = "", end: Date?, clock: String?
-        if let t = v.turn { short = t.over.replacingOccurrences(of: "Dans ", with: ""); if short == "Maintenant" { short = "Ici" } }
-        if let c = v.count { end = date(c.to); label = c.label; let left = c.to - (frozen ? -1e9 : minute); short = c.at; if frozen { let n = max(0, Int((c.to - frozenMinute(v)).rounded())); clock = n >= 60 ? "\(n / 60) h \(String(format: "%02d", n % 60))" : "\(n) min"; end = nil }; _ = left }
-        else if v.id == "go", v.kpi.count > 1 { label = "au contrôle"; if v.kpi[1].first?.isEmpty == false { clock = nil } }
-        else if v.id == "back" { label = "à la station" }
-        var facts = v.kpi.prefix(3).map { NightAttributes.Fact(v: $0.first ?? "", l: $0.count > 1 ? $0[1] : "") }
-        if let d = v.dinner { facts = [.init(v: v.leaveAt ?? "", l: "départ conseillé"), .init(v: d.crowd, l: "sur les Champs")] }
-        if let s = v.station, v.id == "back" { facts = [.init(v: v.kpi.first?.first ?? "", l: "à pied"), .init(v: s.n, l: "ligne \(s.line)"), .init(v: v.homeAt, l: "maison")] }
-        if ["m11", "m2", "metro", "change"].contains(v.id) || facts.isEmpty { facts = v.index < 5 ? [.init(v: v.chain.first { $0.id == "resto" }?.at ?? "", l: "au restaurant")] : [.init(v: v.homeAt, l: "maison")] }
-        if v.id == "show" { facts = [.init(v: "George-V", l: "sortie"), .init(v: v.homeAt, l: "maison")] }
-        let started = v.count == nil ? nil : Date.now
-        return .init(step: v.id, index: v.index, total: v.total, over: v.turn?.over ?? (v.dinner != nil && v.title == "Bon appétit" ? "Chez Mr Zhang" : ""), title: v.turn?.text ?? v.title.replacingOccurrences(of: "Allez vers : ", with: ""), short: short, symbol: v.turn?.icon == "join" ? "mappin" : icons[v.id] ?? "sparkles", angle: v.turn?.icon == "join" ? nil : v.turn?.deg, line: line, start: started, end: end, endLabel: label, clock: clock, facts: Array(facts), action: frozen ? "" : v.main, warn: v.warn.first, mood: v.mood, progress: v.progress ?? 0.5)
+        if let t = v.turn { let d = t.over.replacingOccurrences(of: "Dans ", with: ""); short = d == "Maintenant" ? "Ici" : d }
+        if let c = v.count {
+            label = c.label; short = c.at
+            if frozen { let n = max(0, Int((c.to - frozenMinute(v)).rounded())); clock = n >= 60 ? "\(n / 60) h \(String(format: "%02d", n % 60))" : "\(n) min" } else { end = date(c.to) }
+        } else if v.id == "go" { label = "au contrôle" } else if v.id == "back" { label = "à la station" }
+        let join = v.turn?.icon == "join"
+        let symbol: String = join ? "mappin" : Self.icons[v.id] ?? "sparkles"
+        let over: String = v.turn?.over ?? (v.dinner != nil && v.title == "Bon appétit" ? "Chez Mr Zhang" : "")
+        let title: String = v.turn?.text ?? v.title.replacingOccurrences(of: "Allez vers\u{00a0}: ", with: "")
+        if (v.id == "go" || v.id == "back"), v.kpi.count > 1 { clock = v.kpi[1].first }          // heure d'arrivée, en grand
+        return Live(step: v.id, index: v.index, total: v.total, over: over, title: title, short: short, symbol: symbol, angle: join ? nil : v.turn?.deg, line: lines[v.id], start: nil, end: end, endLabel: label, clock: clock, facts: facts(v), action: frozen ? "" : v.main, warn: v.warn.first, mood: v.mood, progress: v.progress ?? 0.5)
+    }
+    private func facts(_ v: NightView) -> [NightAttributes.Fact] {
+        typealias F = NightAttributes.Fact
+        if let d = v.dinner { return [F(v: v.leaveAt ?? "", l: "départ conseillé"), F(v: d.crowd, l: "sur les Champs")] }
+        if v.id == "back", let s = v.station { return [F(v: v.kpi.first?.first ?? "", l: "à pied"), F(v: v.homeAt, l: "maison"), F(v: s.n, l: "ligne \(s.line)")] }
+        if v.id == "go" { return [F(v: v.kpi.first?.first ?? "", l: "à pied"), F(v: v.kpi.last?.first ?? "", l: "de marge")] }
+        if v.id == "show" { return [F(v: "George-V", l: "sortie"), F(v: v.homeAt, l: "maison")] }
+        let ride = ["m11", "m2", "metro", "change", "rdv", "corr", "home"].contains(v.id)
+        if ride || v.kpi.isEmpty { return v.index < 4 ? [F(v: v.chain.first { $0.id == "resto" }?.at ?? "", l: "au restaurant")] : [F(v: v.homeAt, l: "maison")] }
+        return v.kpi.prefix(3).map { F(v: $0.first ?? "", l: $0.count > 1 ? $0[1] : "") }
     }
     private func frozenMinute(_ v: NightView) -> Double { let p = v.now.split(separator: ":").compactMap { Double($0) }; guard p.count == 2 else { return 0 }; let m = p[0] * 60 + p[1]; return m > 720 ? m - 1440 : m }
 }
