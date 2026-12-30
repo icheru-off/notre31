@@ -12,7 +12,7 @@ final class ScreensTests: XCTestCase {
 
     func test1Previews() {
         var app = launch([]); sleep(3); snap("01-accueil"); if app.buttons["skip"].exists { app.buttons["skip"].tap(); sleep(3) }; snap("02-apercu")
-        for (i, m) in ["-262", "-170", "-122", "-95", "-70", "-30", "4", "28", "60", "92"].enumerated() { app = launch(["-n31preview", m]); sleep(4); snap(String(format: "03-%02d-etape", i)) }
+        for (i, m) in ["-262", "-170", "-122", "-95", "-70", "-30", "4", "28", "60", "92"].enumerated() { app = launch(["-n31preview", m]); sleep(3); snap(String(format: "03-%02d-etape", i)) }
         for t in ["spot", "home", "info"] { app = launch(["-n31preview", t == "spot" ? "-105" : "12", "-n31tab", t]); sleep(4); snap("04-\(t)"); app.swipeUp(); sleep(1); snap("04-\(t)-bas") }
         XCTAssertTrue(app.exists)
     }
@@ -28,7 +28,7 @@ final class ScreensTests: XCTestCase {
             XCUIDevice.shared.press(.home); sleep(3); snap("06-\(i)-ile")
             sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("06-\(i)-ile-ouverte")
             XCUIDevice.shared.press(.home); sleep(1)
-            if i == 0 || i == 1 || i == 3 { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); snap("06-\(i)-verrouille"); XCUIDevice.shared.press(.home); sleep(1) }
+            if i == 0 || i == 1 || i == 3 { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); if i == 0 { snap("06-0-demande") }; for t in ["Autoriser", "Allow", "Toujours autoriser", "Always Allow"] where sb.buttons[t].exists { sb.buttons[t].tap(); sleep(2); break }; snap("06-\(i)-verrouille"); XCUIDevice.shared.press(.home); sleep(1) }
             app.activate(); sleep(1); XCTAssertEqual(app.state, .runningForeground); app.terminate(); sleep(1)
         }
     }

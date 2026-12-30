@@ -236,7 +236,7 @@ enum Tab: String, CaseIterable, Identifiable {
         if let c = v.count {
             label = c.label; short = c.at
             if frozen { let n = max(0, Int((c.to - frozenMinute(v)).rounded())); clock = n >= 60 ? "\(n / 60) h \(String(format: "%02d", n % 60))" : "\(n) min" } else { end = date(c.to) }
-        } else if v.id == "go" { label = "au contrôle" } else if v.id == "back" { label = "à la station" }
+        } else if v.id == "go" { label = "au contrôle" } else if v.id == "back" { label = "à \(v.station?.n ?? "la station")" }
         let join = v.turn?.icon == "join"
         let symbol: String = join ? "mappin" : Self.icons[v.id] ?? "sparkles"
         let over: String = v.turn?.over ?? (v.dinner != nil && v.title == "Bon appétit" ? "Chez Mr Zhang" : "")

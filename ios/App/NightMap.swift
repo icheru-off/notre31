@@ -18,7 +18,7 @@ struct NightMap: View {
                 if let g = night.geo {
                     MapPolygon(coordinates: g.zone.map(\.coord)).foregroundStyle(Color.lanterne.opacity(0.15)).stroke(Color.lanterne, style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
                     ForEach(lines, id: \.self) { k in if let l = g.lines[k] { MapPolyline(coordinates: l.g.map(\.coord)).stroke(Color.line(l.line).opacity(0.75), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)) } }
-                    if let r = route, let c = g.routes[r]?.map(\.coord) { MapPolyline(coordinates: c).stroke(Color.nuit, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)); MapPolyline(coordinates: c).stroke(Color.or, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)) }
+                    if let r = route, let c = g.routes[r]?.map(\.coord) { MapPolyline(coordinates: c).stroke(Color.nuit, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)).mapOverlayLevel(level: .aboveLabels); MapPolyline(coordinates: c).stroke(Color.or, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)).mapOverlayLevel(level: .aboveLabels) }
                 }
                 ForEach(pins) { p in Annotation(p.title, coordinate: p.p) { PinDot(pin: p) }.annotationTitles(p.title.isEmpty ? .hidden : .automatic) }
                 if let v = night.view, v.real || night.preview != nil { Annotation("", coordinate: v.here.coord) { MeDot(real: v.real) }.annotationTitles(.hidden) }
@@ -78,7 +78,7 @@ struct NightMap: View {
         guard key != k else { return }; key = k
         let la = pts.map(\.latitude), lo = pts.map(\.longitude), c = CLLocationCoordinate2D(latitude: (la.min()! + la.max()!) / 2, longitude: (lo.min()! + lo.max()!) / 2)
         let h = (la.max()! - la.min()!) * 111_195, w = (lo.max()! - lo.min()!) * 73_200
-        fly(MapCamera(centerCoordinate: c, distance: max(900, max(h * 3.6, w * 4.1)) * (pitch > 0 ? 1.05 : 1), heading: heading, pitch: pitch), 1)
+        fly(MapCamera(centerCoordinate: c, distance: max(900, max(h * 3.3, w * 3.1)) * (pitch > 0 ? 1.05 : 1), heading: heading, pitch: pitch), 1)
     }
     private func follow() {
         guard !free, let v = night.view, let g = night.geo else { return }

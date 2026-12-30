@@ -14,15 +14,21 @@ struct NightLiveActivity: Widget {
         } dynamicIsland: { c in
             let s = c.state
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { StepIcon(s: s, size: 46).padding(.leading, 5).padding(.top, 3) }
-                DynamicIslandExpandedRegion(.trailing) { TimeBlock(s: s, size: 21, align: .trailing).frame(maxWidth: 104, alignment: .trailing).padding(.trailing, 5).padding(.top, 5) }
-                DynamicIslandExpandedRegion(.center) { EmptyView() }
+                DynamicIslandExpandedRegion(.leading) {
+                    HStack(spacing: 9) {
+                        StepIcon(s: s, size: 40)
+                        if !s.over.isEmpty { Text(s.over).font(.fixedText(15, .bold)).foregroundStyle(Color.or).lineLimit(2).minimumScaleFactor(0.7).contentTransition(.numericText()) }
+                    }.padding(.leading, 4).padding(.top, 2)
+                }
+                DynamicIslandExpandedRegion(.trailing) { TimeBlock(s: s, size: 20, align: .trailing).frame(maxWidth: 104, alignment: .trailing).padding(.trailing, 5).padding(.top, 3) }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        TitleBlock(s: s, size: 19)
-                        NightLine(index: s.index, total: s.total, progress: s.progress)
-                        HStack(alignment: .center, spacing: 10) { Facts(s: s, max: 2); Spacer(minLength: 0); NextButton(s: s) }
-                    }.padding(.horizontal, 5).padding(.bottom, 4)
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(alignment: .center, spacing: 10) {
+                            Text(s.warn ?? s.title).font(.fixedDisplay(17)).foregroundStyle(s.warn == nil ? Color.craie : Color.lanterne).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+                            NextButton(s: s).fixedSize()
+                        }
+                        NightLine(index: s.index, total: s.total, progress: s.progress).padding(.horizontal, -8)
+                    }.padding(.horizontal, 5).padding(.top, 3)
                 }
             } compactLeading: {
                 StepIcon(s: s, size: 25, flat: true).padding(.leading, 1)
@@ -54,7 +60,7 @@ struct TitleBlock: View {
         VStack(alignment: .leading, spacing: 1) {
             if let w = s.warn { Text(w).font(.fixedText(14, .bold)).foregroundStyle(Color.lanterne).lineLimit(1) }
             else if !s.over.isEmpty { Text(s.over).font(.fixedText(15, .bold)).foregroundStyle(Color.or).lineLimit(1).contentTransition(.numericText()) }
-            Text(s.title).font(.fixedDisplay(size)).foregroundStyle(Color.craie).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+            Text(s.title).font(.fixedDisplay(size)).foregroundStyle(Color.craie).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -119,11 +125,11 @@ struct LockView: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 12) {
                 StepIcon(s: s, size: 48)
-                TitleBlock(s: s, size: 18).frame(maxWidth: .infinity, alignment: .leading)
-                TimeBlock(s: s, size: 22).frame(width: 96, alignment: .trailing)
+                TitleBlock(s: s, size: 17).frame(maxWidth: .infinity, alignment: .leading)
+                TimeBlock(s: s, size: 21).frame(width: 88, alignment: .trailing)
             }
             NightLine(index: s.index, total: s.total, progress: s.progress)
-            HStack(spacing: 10) { Facts(s: s); Spacer(minLength: 0); NextButton(s: s) }
+            HStack(spacing: 10) { Facts(s: s, max: s.action.count > 12 ? 2 : 3); Spacer(minLength: 0); NextButton(s: s).fixedSize() }
         }
         .padding(15)
     }

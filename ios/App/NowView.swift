@@ -42,7 +42,7 @@ struct NowView: View {
         } else if v.mood == "fire" {
             ZStack(alignment: .top) {
                 FireworksView(mode: v.count == nil ? .fire : v.count!.to < -1 ? .wait : .mapping)
-                Group { if let c = v.count { BigCount(c: c, size: 60, stacked: true) } else { Text(v.title).font(.display(36)).tracking(-1.5).multilineTextAlignment(.center).shadow(color: .fond, radius: 0, y: 2) } }.padding(.top, 14).allowsHitTesting(false)
+                Group { if let c = v.count { BigCount(c: c, size: 60, stacked: true) } else { Text(v.title.replacingOccurrences(of: " 2027", with: "\n2027")).font(.display(36)).tracking(-1.5).multilineTextAlignment(.center).shadow(color: .fond, radius: 0, y: 2) } }.padding(.top, 14).allowsHitTesting(false)
             }.frame(height: 330).padding(.horizontal, -20)
             if v.count != nil { Head(v.title).padding(.top, 14) }
             Text(v.body).padding(.top, 10).fixedSize(horizontal: false, vertical: true)
