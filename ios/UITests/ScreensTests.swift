@@ -14,6 +14,7 @@ final class ScreensTests: XCTestCase {
         var app = launch([]); sleep(3); snap("01-accueil"); if app.buttons["skip"].exists { app.buttons["skip"].tap(); sleep(3) }; snap("02-apercu")
         for (i, m) in ["-262", "-248", "-122", "-95", "4", "28", "60"].enumerated() { app = launch(["-n31preview", m]); sleep(3); snap(String(format: "03-%02d-etape", i)) }
         for t in ["spot", "home", "info"] { app = launch(["-n31preview", t == "spot" ? "-105" : "12", "-n31tab", t]); sleep(4); snap("04-\(t)"); app.swipeUp(); sleep(1); snap("04-\(t)-bas") }
+        app = launch(["-n31preview", "-5", "-n31duo"]); alerts(); sleep(4); snap("05-duo"); app = launch(["-n31preview", "95"]); sleep(3); snap("03-07-etape")
         XCTAssertTrue(app.exists)
     }
     func test2Troubles() {

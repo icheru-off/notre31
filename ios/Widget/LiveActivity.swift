@@ -23,7 +23,7 @@ struct NightLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 9) {
                         Mark(s: s, size: 46)
-                        Text(s.dist ?? s.over).font(.n(22)).tracking(-0.8).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+                        Text(s.dist ?? (s.line == nil ? "" : s.over)).font(.n(s.dist == nil ? 17 : 22)).tracking(-0.6).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
                     }.padding(.leading, 2)
                 }
                 DynamicIslandExpandedRegion(.trailing) { TimeBlock(s: s, size: 26, align: .trailing).frame(maxWidth: 112, alignment: .trailing).padding(.trailing, 4) }
