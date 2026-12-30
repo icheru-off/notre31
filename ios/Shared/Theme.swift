@@ -34,19 +34,29 @@ struct NightLine: View {
     var colors: [Color] = NightLine.steps
     static let steps = ["#8D5E2A", "#8D5E2A", "#1D77D0", "#1D77D0", "#FF6A55", "#FFCB6B", "#FFCB6B", "#FFCB6B", "#FF6A55", "#FFCB6B", "#1D77D0", "#FFCE00", "#76E6B9"].map { Color(hex: $0) }
     var body: some View {
-        GeometryReader { g in
-            let w = g.size.width - 26, y = g.size.height / 2, k = total > 1 ? min(1, (Double(index) + min(0.98, max(0, progress))) / Double(total - 1)) : 0
-            ZStack(alignment: .topLeading) {
-                Capsule().fill(Color.trait).frame(width: w, height: 5).offset(x: 13, y: y - 2.5)
-                Capsule().fill(Color.or).frame(width: max(0, w * k), height: 5).offset(x: 13, y: y - 2.5)
-                ForEach(0..<total, id: \.self) { i in
-                    let done = i < index
-                    Circle().fill(done ? Color.or : Color.nuit).overlay(Circle().strokeBorder(done ? Color.or : colors[i % colors.count], lineWidth: 2.5)).frame(width: 10, height: 10).offset(x: 13 + w * Double(i) / Double(max(1, total - 1)) - 5, y: y - 5)
-                }
-                HStack(spacing: 2) { ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 1).fill(Color(hex: "#1D77D0")).frame(width: 5, height: 4) } }
-                    .frame(width: 30, height: 13).background(Color.craie, in: RoundedRectangle(cornerRadius: 5)).padding(2).background(Color.nuit, in: RoundedRectangle(cornerRadius: 7)).offset(x: 13 + w * k - 17, y: y - 8.5)
-            }
+        GeometryReader { g in track(g.size.width - 26, g.size.height / 2) }
+            .frame(height: 18).accessibilityElement().accessibilityLabel("Étape \(index + 1) sur \(total)")
+    }
+    private var ratio: CGFloat {
+        guard total > 1 else { return 0 }
+        let p: Double = min(0.98, max(0, progress)), k: Double = (Double(index) + p) / Double(total - 1)
+        return CGFloat(min(1, k))
+    }
+    private func track(_ w: CGFloat, _ y: CGFloat) -> some View {
+        let k: CGFloat = ratio
+        return ZStack(alignment: .topLeading) {
+            Capsule().fill(Color.trait).frame(width: w, height: 5).offset(x: 13, y: y - 2.5)
+            Capsule().fill(Color.or).frame(width: max(0, w * k), height: 5).offset(x: 13, y: y - 2.5)
+            ForEach(0..<total, id: \.self) { i in stop(i, w).offset(y: y - 5) }
+            train.offset(x: 13 + w * k - 17, y: y - 8.5)
         }
-        .frame(height: 18).accessibilityElement().accessibilityLabel("Étape \(index + 1) sur \(total)")
+    }
+    private func stop(_ i: Int, _ w: CGFloat) -> some View {
+        let done: Bool = i < index, ring: Color = done ? Color.or : colors[i % colors.count], x: CGFloat = 8 + w * CGFloat(i) / CGFloat(max(1, total - 1))
+        return Circle().fill(done ? Color.or : Color.nuit).overlay(Circle().strokeBorder(ring, lineWidth: 2.5)).frame(width: 10, height: 10).offset(x: x)
+    }
+    private var train: some View {
+        HStack(spacing: 2) { ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 1).fill(Color(hex: "#1D77D0")).frame(width: 5, height: 4) } }
+            .frame(width: 30, height: 13).background(Color.craie, in: RoundedRectangle(cornerRadius: 5)).padding(2).background(Color.nuit, in: RoundedRectangle(cornerRadius: 7))
     }
 }
