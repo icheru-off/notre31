@@ -15,7 +15,7 @@ function out(moved) {
     station: s ? { id: s.id, line: String(s.line), n: s.n, p: s.p, level: lvl(s.c), risk: rk(s.rk), last: E.lastTxt(s) } : null,
     spot: sp ? { id: sp.id, n: sp.n, p: sp.p, level: lvl(sp.c) } : null,
     dinner: dinner ? { since: dur(dinner.since), scen: dinner.scen, crowd: dinner.crowd, crowdN: dinner.crowdN, leave: dinner.leave, latest: dinner.latest, bill: dinner.bill } : null,
-    count: v.count, progress: v.progress == null ? null : v.progress, mood: v.mood, ride: v.ride || null, line: v.line ? String(v.line) : null,
+    count: v.count, progress: v.progress == null ? null : v.progress, aboard: !!(g && g.board != null && ['m11', 'm2', 'metro', 'change'].includes(v.id)), mood: v.mood, ride: v.ride || null, line: v.line ? String(v.line) : null,
     chain: v.chain.map(x => ({ id: x.id, t: x.t, c: x.c, state: x.state, how: x.how || '', at: x.at, dur: x.dur || '', drift: Math.round(x.drift || 0) })),
     margin: v.margin == null ? null : Math.round(v.margin), homeAt: v.homeAt, leaveAt: v.leaveAt, latest: v.latest, now: hm(C.now), here: E.here(), real: !!E.inParis(), avenue: E.avenue(C.now),
     guide: !!g, board: g && g.board != null ? g.board : null, msg: (g && g.msg) || null, moved: moved || null, live: !!E.live(), liveAt: E.live() ? E.live().at : null,

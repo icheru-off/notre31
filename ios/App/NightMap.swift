@@ -26,8 +26,8 @@ struct NightMap: View {
                 }
                 ForEach(pins) { p in Annotation(p.title, coordinate: p.p) { PinDot(pin: p) }.annotationTitles(p.title.isEmpty ? .hidden : .automatic) }
                 if night.preview != nil, let v = night.view { Annotation("", coordinate: v.here.coord) { MeDot(real: false) }.annotationTitles(.hidden) }
-                if let p = night.position {                               // vous, toujours affiché : aperçu ou non, Paris ou non
-                    if let a = night.me?.acc, a > 14, a < 800 { MapCircle(center: p.coord, radius: a).foregroundStyle(Color(hex: "#7CC7FF").opacity(0.13)).stroke(Color(hex: "#7CC7FF").opacity(0.5), lineWidth: 1) }
+                if let p = night.shown {                                  // vous, toujours affiché : aperçu ou non, Paris ou non
+                    if let a = night.me?.acc, a > 14, a < 800, night.view?.aboard != true { MapCircle(center: p.coord, radius: a).foregroundStyle(Color(hex: "#7CC7FF").opacity(0.13)).stroke(Color(hex: "#7CC7FF").opacity(0.5), lineWidth: 1) }
                     Annotation("", coordinate: p.coord) { MeDot(real: true, angle: night.heading.map { $0 - north }) }.annotationTitles(.hidden)
                 }
                 if let s = Duo.shared.spot, Duo.shared.paired != nil { Annotation("L'autre iPhone", coordinate: s.p.coord) { PinDot(pin: Pin(id: "duo", p: s.p.coord, title: "", symbol: "heart.fill", color: .lanterne, ink: .nuit)) } }
@@ -42,7 +42,7 @@ struct NightMap: View {
             Button(action: recenter) { Image(systemName: ["location", "location.fill", "location.north.line.fill", "location"][[Follow.trip, .me, .compass, .free].firstIndex(of: mode) ?? 0]).font(.system(size: 18, weight: .semibold)).foregroundStyle(mode == .me || mode == .compass ? Color.or : Color.craie).frame(width: 50, height: 50).contentShape(Circle()).glassy(Circle()) }
                 .buttonStyle(.plain).padding(.trailing, 14).padding(.top, 60).accessibilityLabel("Me recentrer").accessibilityIdentifier("recenter")
         }
-        .onChange(of: night.position) { if mode == .me || mode == .compass { follow() } }
+        .onChange(of: night.shown) { if mode == .me || mode == .compass { follow() } }
         .onChange(of: night.heading) { if mode == .compass { follow() } }
         .onChange(of: camKey, initial: true) { follow() }
         .onChange(of: night.tab) { mode = .trip; key = ""; follow() }
@@ -111,8 +111,8 @@ struct NightMap: View {
     private func follow() {
         if mode == .free { return }
         if mode != .trip {
-            guard let p = night.position?.coord else { return }
-            let turn = mode == .compass, wide = max(520, min(9000, (night.me?.acc ?? 10) * 9))
+            guard let p = night.shown?.coord else { return }
+            let turn = mode == .compass, wide: Double = max(520.0, min(9000.0, (night.me?.acc ?? 10.0) * 9.0))
             withAnimation(.smooth(duration: key == "me" ? 0.45 : 0.9)) { cam = .camera(MapCamera(centerCoordinate: p, distance: wide, heading: turn ? night.heading ?? 0 : 0, pitch: turn ? 50 : 0)) }
             key = "me"; return
         }
@@ -144,12 +144,12 @@ struct NightMap: View {
     /// Repères à ne pas recouvrir par le tracé : position et demi-largeur.
     private var holes: [(CLLocationCoordinate2D, Double)] {
         var h = pins.map { ($0.p, $0.big ? 21.0 : $0.spot && $0.symbol == nil ? 13 : 16) }
-        if let p = night.position { h.append((p.coord, 13)) }
+        if let p = night.shown { h.append((p.coord, 13)) }
         if night.preview != nil, let v = night.view { h.append((v.here.coord, 13)) }
         return h
     }
     private func effects(_ proxy: MapProxy) -> some View {
-        TimelineView(.animation(minimumInterval: night.effects ? 1 / 30 : 1 / 12, paused: phase == .background)) { t in
+        TimelineView(.animation(minimumInterval: night.effects ? 1.0 / 30.0 : 1.0 / 12.0, paused: phase == .background)) { t in
             Canvas { g, s in fx.draw(&g, s, t.date, proxy, night, lines, route, holes) }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }

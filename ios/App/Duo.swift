@@ -44,7 +44,7 @@ import SwiftUI
         let info = ["id": me, "new": pairing ? "1" : "0"]
         adv = MCNearbyServiceAdvertiser(peer: peer, discoveryInfo: info, serviceType: "n31-duo"); adv?.delegate = self; adv?.startAdvertisingPeer()
         browser = MCNearbyServiceBrowser(peer: peer, serviceType: "n31-duo"); browser?.delegate = self; browser?.startBrowsingForPeers()
-        state = .searching
+        state = .searching; note("recherche, relié avec \(paired ?? "personne")")
         let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.beat() } }; RunLoop.main.add(t, forMode: .common); timer = t
     }
     func stop() { pairing = false; halt() }
@@ -60,8 +60,9 @@ import SwiftUI
     }
     private func trusted(_ id: String?, new: Bool) -> Bool { guard let id, id != me else { return false }; return id == paired || (pairing && new) }
 
+    private func note(_ t: String) { NSLog("N31 duo : %@", t) }
     private func linked(_ p: MCPeerID) {
-        state = .linked
+        state = .linked; note("relié à \(p.displayName)")
         if NISession.deviceCapabilities.supportsPreciseDistanceMeasurement { let n = NISession(); n.delegate = self; ni = n; if let t = n.discoveryToken, let d = try? NSKeyedArchiver.archivedData(withRootObject: t, requiringSecureCoding: true) { send(Message(id: me, spot: nil, token: d)); return } }
         send(Message(id: me))
     }
@@ -90,6 +91,7 @@ extension Duo: MCSessionDelegate, MCNearbyServiceAdvertiserDelegate, MCNearbySer
     nonisolated func advertiser(_ a: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer e: any Error) { NSLog("N31 duo : %@", e.localizedDescription) }
     nonisolated func browser(_ b: MCNearbyServiceBrowser, foundPeer p: MCPeerID, withDiscoveryInfo i: [String: String]?) {
         Task { @MainActor in
+            self.note("vu \(p.displayName)")
             guard let s = self.session, let id = i?["id"], self.trusted(id, new: i?["new"] == "1"), self.me < id else { return }      // un seul des deux invite
             b.invitePeer(p, to: s, withContext: Data("\(self.me)|\(self.pairing ? 1 : 0)".utf8), timeout: 12)
         }
@@ -99,7 +101,7 @@ extension Duo: MCSessionDelegate, MCNearbyServiceAdvertiserDelegate, MCNearbySer
 
     nonisolated func session(_ session: NISession, didUpdate near: [NINearbyObject]) {
         guard let o = near.first else { return }; let d = o.distance, v = o.direction
-        Task { @MainActor in self.measured = .now; if let d { self.meters = Double(d) }; self.angle = v.map { Double(atan2($0.x, -$0.z)) * 180 / .pi } }
+        Task { @MainActor in if self.meters == nil { self.note("distance directe \(d.map { String($0) } ?? "?")") }; self.measured = .now; if let d { self.meters = Double(d) }; self.angle = v.map { Double(atan2($0.x, -$0.z)) * 180 / .pi } }
     }
     nonisolated func session(_ session: NISession, didInvalidateWith error: any Error) { Task { @MainActor in self.meters = nil; self.angle = nil } }
 }

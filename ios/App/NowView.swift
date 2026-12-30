@@ -114,10 +114,10 @@ struct NowView: View {
 struct HomeCard: View {
     @Environment(Night.self) private var night
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Vous êtes à la maison ?").font(.display(18))
-            Text("Enregistrez-la maintenant : l'app vous ramènera jusqu'à la porte et saura que vous êtes rentrés.").foregroundStyle(Color.brume).fixedSize(horizontal: false, vertical: true)
-            Button("Oui, c'est ici") { if let p = night.position { night.home = p; night.say("Maison enregistrée sur ce téléphone"); night.buzz(.success) } }.buttonStyle(BigButton(ghost: true)).accessibilityIdentifier("setHome")
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) { Text("Vous êtes à la maison ?").font(.text(17, .bold)); Text("Pour être guidés jusqu'à la porte").font(.text(15)).foregroundStyle(Color.brume) }.lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Button("Oui") { if let p = night.position { night.home = p; night.say("Maison enregistrée sur ce téléphone"); night.buzz(.success) } }.font(.text(16, .bold)).foregroundStyle(Color.or2).padding(.horizontal, 20).frame(height: 42).background(Color.or, in: Capsule()).buttonStyle(.plain).accessibilityLabel("Oui, enregistrer ma maison").accessibilityIdentifier("setHome")
         }.card()
     }
 }

@@ -89,7 +89,8 @@ function create(D) {
     if (id === 'metro') return alongAt(D.lines['2n'].g, .03 + (n - 52) / 31 * .97);
     return { rdv: PT.jourdain, m11: PT.jourdain, corr: PT.belleville, resto: PT.resto, gate: PT.controle, place: SPOTS['s-charron'].p, show: SPOTS['s-charron'].p, change: PT.nation, home: PT.vincennes }[id];
   }
-  const here = () => !C.preview && inParis() ? C.pos : planned();        // l'aperçu montre la soirée prévue, jamais votre vraie position
+  const RIDES = ['m11', 'm2', 'metro', 'change'];
+  const here = () => C.preview ? planned() : aboard() || (inParis() ? C.pos : planned());   // l'aperçu montre la soirée prévue, jamais votre vraie position
   const gpos = () => C.preview ? planned() : inParis() ? C.pos : null;
 
   /* ---------- suivi précis : filtre de Kalman, calage sur le trajet, podomètre ----------
@@ -141,6 +142,7 @@ function create(D) {
     function fix(e, route) {
       if (!S || e.t - (S.ped || -99) > 9) C.still = e.spd >= 0 && e.spd < .3 ? Math.min(60, C.still + (S ? clamp(e.t - S.t, 0, 5) : 0)) : 0;  // sans podomètre, la vitesse du GPS dit si l'on s'arrête
       const acc = Math.max(4, e.acc || 30); C.raw = { p: e.p, acc, t: e.t };
+      if (C.guide && !C.preview && RIDES.includes(C.guide.leg)) { init(e, acc); return out(); }   // en rame, pas de marche à lisser
       if (!S || e.t - S.t > 120 || acc < 60 && Math.sqrt(S.a) > 250) { init(e, acc); snap(route); return out(); }
       if (e.t < S.t - 1) return out(); if (acc > 150 && Math.sqrt(S.a) < 120 && e.t - S.seen < 90) return out();   // antenne lointaine : inutile tant qu'on sait mieux
       predict(e.t); const zx = (e.p[1] - S.lo) * kx(S.la), zy = (e.p[0] - S.la) * M, R = acc * acc, dx = zx - S.x, dy = zy - S.y, sv = S.a + R;
@@ -182,6 +184,11 @@ function create(D) {
       else if (C.vehicle > 25) { const c = { m11: ['jourdain', '11'], m2: ['belleville', '2'], metro: [g.st, g.line || '2'] }[id], l = c && c[0] && D.sched[c[0]] ? departures(c[0], c[1], n - 6).filter(x => x.m <= n - .2) : []; g.board = l.length ? l[l.length - 1].m : n - .6; }
       if (g.board != null) g.auto = 1;
     } else if (q && q.fwd && w.acc < 260 && q.off < 200 + w.acc * .5 && w.t !== g.seen) { const e = n - (q.x - r.x0); g.seen = w.t; if (Math.abs(e - g.board) < 14) g.board += (e - g.board) * (w.acc < 90 ? .45 : .2); }
+  }
+  function aboard() {                                                 // sous terre, votre place est celle de la rame
+    const g = C.guide, id = g && g.leg; if (!g || g.board == null || !RIDES.includes(id)) return null; const r = rideOf(id); if (!r) return null;
+    const x = clamp(r.x0 + C.now - g.board, r.x0, r.x1), st = r.L.st; let i = 1; while (i < st.length - 1 && st[i][1] < x) i++;
+    const a = st[i - 1], e = st[i]; return alongAt(r.L.g, a[2] + (e[2] - a[2]) * (e[1] > a[1] ? clamp((x - a[1]) / (e[1] - a[1]), 0, 1) : 1));
   }
   function stops(id, board) {                                         // prochain arrêt et nombre d'arrêts restants
     const r = rideOf(id); if (!r) return null; const x = r.x0 + Math.max(0, C.now - board), l = r.L.st.slice(r.a + 1, r.b + 1).filter((s, i, z) => i === z.length - 1 || !passes(s[0], C.now)), k = l.filter(s => s[1] > x + .15);

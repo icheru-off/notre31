@@ -85,12 +85,12 @@ enum Tab: String, CaseIterable, Identifiable {
         location.onFix = { [weak self] l in self?.moved(l) }
         location.onHeading = { [weak self] h in guard let self, abs(((h - (self.heading ?? 999)).truncatingRemainder(dividingBy: 360) + 540).truncatingRemainder(dividingBy: 360) - 180) > 3 else { return }; self.heading = h }
         motion.onSteps = { [weak self] d in self?.stepped(d) }
-        Duo.shared.position = { [weak self] in guard let self, let p = self.position else { return nil }; return (p, self.me?.acc ?? 30) }
+        Duo.shared.position = { [weak self] in guard let self, let p = self.shown else { return nil }; return (p, self.me?.acc ?? 30) }
         testing31 = a.contains { $0.hasPrefix("-n31") }
         feed.night = self
         tick()
         if a.contains("-n31start") { start() }
-        if a.contains("-n31duo") { duoOpen = true; Duo.shared.start(pairing: true) }
+        if a.contains("-n31duo") { Task { try? await Task.sleep(for: .seconds(2)); duoOpen = true; Duo.shared.start(pairing: true) } }
         if let t = arg("-n31tab").flatMap(Tab.init) { tab = t }
     }
 
@@ -123,6 +123,8 @@ enum Tab: String, CaseIterable, Identifiable {
         return Input(now: minute, wall: now.timeIntervalSince1970, preview: preview != nil, pos: p, acc: fixedPos != nil ? 12 : me?.acc ?? 0, speed: speed, mode: mode, home: home, still: motion.still, vehicle: motion.vehicle, wrong: me?.wrong ?? false)
     }
     var position: [Double]? { fixedPos ?? me?.p }
+    /// Point affiché : la rame quand vous êtes sous terre, sinon la position filtrée.
+    var shown: [Double]? { if guiding, let v = view, v.aboard { return v.here }; return position }
 
     func tick() {
         guard let engine, let v: NightView = engine.call("tick", input) else { return }

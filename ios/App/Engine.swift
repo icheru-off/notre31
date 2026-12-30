@@ -63,7 +63,7 @@ struct Step: Decodable, Equatable, Identifiable { let id: String; let t: String;
 struct NightView: Decodable, Equatable {
     let id: String, index: Int, total: Int, title: String, body: String, turn: Turn?, then: String, kpi: [[String]], warn: [String], main: String, target: [Double]?, route: String?
     let trains: Trains?, station: StationInfo?, spot: SpotInfo?, dinner: Dinner?, count: Count?, progress: Double?, mood: String, line: String?, chain: [Step]
-    let margin: Int?, homeAt: String, leaveAt: String?, latest: String, now: String, here: [Double], real: Bool, avenue: Double, guide: Bool, board: Double?, msg: String?, moved: String?, live: Bool, liveAt: Double?, lines: [String], ride: Ride?
+    let margin: Int?, homeAt: String, leaveAt: String?, latest: String, now: String, here: [Double], real: Bool, avenue: Double, guide: Bool, board: Double?, msg: String?, moved: String?, live: Bool, liveAt: Double?, lines: [String], ride: Ride?, aboard: Bool
 }
 struct Part: Decodable, Equatable { let m: Double; let k: String; let t: String }
 struct HomeOption: Decodable, Equatable, Identifiable {
