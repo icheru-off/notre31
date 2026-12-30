@@ -1,7 +1,7 @@
 /* Pont entre l'app iPhone et le moteur partagé avec le site. Licence MIT. */
 (function (root) {
 'use strict';
-const E = root.N31Engine.create(root.DATA), C = E.C, D = E.D, { hm, dur } = E, feeds = { aller: null, retour: null };
+const E = root.N31Engine.create(root.DATA), B = root.N31Bento.create(E), C = E.C, D = E.D, { hm, dur } = E, feeds = { aller: null, retour: null };
 const KEYS = { 2: '2n', 6: '6n', 9: '9m', 1: '1v' }, r1 = n => Math.round(n * 10) / 10;
 const lvl = c => ({ n: c.n, t: E.LEVEL[c.n], src: E.srcTxt(c) }), rk = r => ({ t: E.riskTxt(r), why: E.riskWhy(r), k: r.k });
 const list = l => l.map(x => ({ m: x.m, t: x.t, w: Math.max(0, Math.floor(x.w)), rt: !!x.rt }));
@@ -30,7 +30,14 @@ const opt = o => {
   const parts = [[o.exit + o.walk, 'walk', 'à pied'], [o.queue, 'queue', 'de file'], [o.wait, 'wait', 'd\'attente'], [o.ride, 'ride', 'de métro'], [o.tail, 'tail', 'pour finir']].filter(p => p[0] >= .8).map(p => ({ m: r1(p[0]), k: p[1], t: Math.round(p[0]) + ' min ' + p[2] }));
   return { id: o.id, line: String(o.line), n: o.n, p: o.p, why: o.why, level: lvl(o.c), risk: rk(o.rk), parts, dep: hm(o.dep.m), rt: !!o.dep.rt, dir: E.DIRN[o.line], off: hm(o.off), stop: o.stop, end: o.end, homeM: r1(o.home), home: hm(o.home), total: dur(o.total), walk: dur(o.walk), last: E.lastTxt(o), shut: o.shut || null, trace: o.trace || null, info: E.infoOf(o.id), official: !!E.STATIONS[o.id] };
 };
+let sol = null;                                                         // dernière réponse à un imprévu
+const item = x => ({ id: x.id, at: x.at, t: x.t, body: x.body, v: x.v, n: x.n, line: x.line, a: x.a || undefined, rep: x.rep || undefined, c: x.c, state: x.state, note: x.note, drift: x.drift });
+function tile(t) {                                                      // une forme unique, facile à lire en Swift
+  const { box, list: runs, steps, items, count, big, line, ...o } = t; if (box) o.box = { t: box[0], r: box[1], b: box[2], l: box[3], al: box[4] };
+  if (runs) o.runs = runs; if (steps || items) o.items = (steps || items).map(item); if (count) o.to = count.to; if (big !== undefined) o.big = String(big); if (line) o.line = String(line); if (o.k === 'pick' || o.k === 'btn') delete o.id; return o;
+}
 const api = {
+  rows(i) { return B.rows(i.tab, i.pop === 'solution' ? sol : i.pop || null, { ios: true, home: i.home, duo: i.duo, testing: i.testing, status: i.status, buttons: i.buttons }).map(r => ({ h: r.h === 'hero' ? -1 : r.h, f: !!r.f, t: r.t.map(tile) })); },
   state(i) { set(i); return out(); },
   tick(i) { set(i); let m = null; if (C.guide && !C.preview) { if (E.leg() === 'back') E.pick(); const a = E.auto(); if (a === 'fin') { C.guide = null; C.log = {}; m = 'fin'; } else if (a) { E.move(a); m = a; } } return out(m); },
   sign(i) { return E.sign(i.tab, i.pop || null); },
@@ -43,7 +50,7 @@ const api = {
   prev() { const n = E.next(-1); if (n) { E.move(n); return out(n); } return out(); },
   legStart(d) { const i = E.IX[E.leg()] + d; return i < 0 ? -300 : i >= E.LEGS.length ? -300 : Math.max(-300, E.LEGS[i].a); },
   troubles() { return E.troubles(); },
-  trouble(k) { const r = E.trouble(k); return { title: r.title, body: r.body, share: !!r.share, tel: r.tel || null, opts: r.opts.map(o => ({ n: o.n, sub: o.sub, p: o.p })) }; },
+  trouble(k) { const r = sol = E.trouble(k); return { title: r.title, body: r.body, share: !!r.share, tel: r.tel || null, opts: r.opts.map(o => ({ n: o.n, sub: o.sub, p: o.p })) }; },
   homes() { const h = E.homeOptions(), n = Math.max(10, C.now), a = h.list[0]; return { start: hm(h.start), sim: C.now < 10, list: h.list.map(opt), shut: h.shut.map(opt), trains: a && E.STATIONS[a.id] ? { line: String(a.line), dir: E.DIRN[a.line], at: a.n, list: list(E.trainList(a.id, a.line, n)) } : null }; },
   spots() { return { over: C.now > 12, list: E.spotOptions().map(x => ({ id: x.id, n: x.n, p: x.p, ep: x.ep || null, txt: x.txt, ent: x.ent || null, arc: x.arc, inside: !!x.inside, out: !!x.out, level: lvl(x.c), walk: dur(x.walk), queue: x.queue, eta: r1(x.eta), etaT: hm(x.eta), map: !!x.map })) }; },
   report(i) { C.reports = (C.reports || []).filter(r => !(r.id === i.id && r.mine)); C.reports.push({ id: i.id, level: i.level, t: C.wall, mine: 1 }); if (E.STATIONS[i.id]) { if (i.level === 4) C.blocked[i.id] = C.now; else delete C.blocked[i.id]; } return out(); },

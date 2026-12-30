@@ -1,4 +1,5 @@
 import CoreLocation
+import Network
 import Observation
 import SwiftUI
 import UIKit
@@ -26,11 +27,16 @@ enum Tab: String, CaseIterable, Identifiable {
     private(set) var view: NightView?
     private(set) var homes: Homes?
     private(set) var spots: Spots?
-    var tab: Tab = .now { didSet { sheet = nil; tick() } }
+    private(set) var rows: [Row] = []           // la grille de l'écran affiché
+    var bigMap = false                          // carte en grand, par-dessus la grille
+    var focus: [Double]?                        // endroit à montrer sur la carte
+    private(set) var online = true
+    @ObservationIgnored private let net = NWPathMonitor()
+    var tab: Tab = .now { didSet { sheet = nil; bigMap = false; focus = nil; tick() } }
     var preview: Double? { didSet { if preview != nil { sheet = nil } } }
     var playing = false
-    var sheet: Sheet? { didSet { if sheet != oldValue { refreshSign() } } }
-    private(set) var sign = Sign(skin: "rue", top: "", name: "Notre 31 décembre", caps: false, line: nil, icon: "feu", big: nil, deg: nil, dist: nil)
+    var sheet: Sheet? { didSet { if sheet != oldValue { refreshRows() } } }
+    var sheetKey: String { switch sheet { case nil: ""; case .list: "liste"; case .solution(let s): s.title } }
     var mode = UserDefaults.standard.string(forKey: "mode") ?? "calme" { didSet { UserDefaults.standard.set(mode, forKey: "mode"); tick() } }
     var home: [Double]? = UserDefaults.standard.array(forKey: "home") as? [Double] { didSet { UserDefaults.standard.set(home, forKey: "home"); tick() } }
     var effects = UserDefaults.standard.object(forKey: "fx") as? Bool ?? true { didSet { UserDefaults.standard.set(effects, forKey: "fx") } }
@@ -39,8 +45,8 @@ enum Tab: String, CaseIterable, Identifiable {
     private(set) var reports: [String: Int] = [:]
     private(set) var me: Fixed?                 // position filtrée, calée sur la rue
     private(set) var heading: Double?           // boussole
-    var voice = UserDefaults.standard.bool(forKey: "voice") { didSet { UserDefaults.standard.set(voice, forKey: "voice"); if voice { speaker.say("Consignes à voix haute activées.") } else { speaker.stop() } } }
-    var duoOpen = false
+    var voice = UserDefaults.standard.bool(forKey: "voice") { didSet { UserDefaults.standard.set(voice, forKey: "voice"); if voice { speaker.say("Consignes à voix haute activées.") } else { speaker.stop() }; refreshRows() } }
+    var duoOpen = false { didSet { if !duoOpen { refreshRows() } } }
     var follow: MapFollow = .trip             // ce que suit la carte
     private(set) var recenterAsk = 0          // un appui sur le bouton recentrer
     func recenter() { recenterAsk += 1 }
@@ -106,6 +112,8 @@ enum Tab: String, CaseIterable, Identifiable {
         Notifier.shared.prepare(); if welcomed, !testing31 { Notifier.shared.ask() }
         IntentBridge.next = { [weak self] in self?.main() }
         LiveCenter.shared.adopt(guiding: guiding); if guiding { motion.start() }
+        net.pathUpdateHandler = { [weak self] p in let ok = p.status == .satisfied; Task { @MainActor in guard let self, self.online != ok else { return }; self.online = ok; if ok { await self.feed.refresh(force: true) } } }
+        net.start(queue: .main)
         tick(); autoStart(); Task { await feed.refresh(force: true) }
     }
 
@@ -138,19 +146,25 @@ enum Tab: String, CaseIterable, Identifiable {
         if v != view { view = v }
         if tab == .home || v.id == "back" { let h: Homes? = engine?.call("homes"); if h != homes { homes = h } }
         if tab == .spot || v.id == "place" { let s: Spots? = engine?.call("spots"); if s != spots { spots = s } }
-        refreshSign()
+        refreshRows()
         if preview == nil { effectsOf(v) }
         liveOn = LiveCenter.shared.running
         location.need = v.id == "resto" && v.guide ? .table : ["m11", "m2", "metro", "change"].contains(v.id) && v.guide ? .ride : .walk
     }
-    private struct SignIn: Encodable { let tab: String; let pop: String? }
-    /// La plaque et l'ambiance suivent l'écran affiché.
-    private func refreshSign() {
+    private struct RowsIn: Encodable { let tab: String, pop: String?, home: Bool, duo: Bool, testing: Bool, status: [[String]], buttons: [[String]] }
+    /// La grille est décrite par bento.js : mêmes tuiles, mêmes textes que le site.
+    private func refreshRows() {
         var pop: String?
-        if tab == .now, let s = sheet { if case .solution(let x) = s { pop = x.title } else { pop = "list" } }
-        guard let s: Sign = engine?.call("sign", SignIn(tab: tab.rawValue, pop: pop)) else { return }
-        if s != sign { sign = s }
-        if Look.shared.name != s.skin { withAnimation(.smooth(duration: 0.7)) { Look.shared.name = s.skin; Look.shared.skin = Skin.of(s.skin) } }
+        if tab == .now, let s = sheet { if case .solution = s { pop = "solution" } else { pop = "list" } }
+        let i = RowsIn(tab: tab.rawValue, pop: pop, home: home != nil, duo: Duo.shared.paired != nil, testing: testing, status: tab == .info ? status : [], buttons: tab == .info ? switches : [])
+        if let r: [Row] = engine?.call("rows", i), r != rows { rows = r }
+    }
+    private var status: [[String]] {
+        let geo: String = !location.allowed ? "Inactive" : me.map { "Active, à \(Int($0.acc)) m près" + ($0.on ? ", calée sur la rue" : "") + (location.blurred ? ". Activez « Position exacte » dans Réglages." : "") } ?? "Autorisée, recherche en cours"
+        return [["Position", geo], ["Vitesse de marche", speed.map { String(format: "%.1f km/h, mesurée", $0 * 0.06).replacingOccurrences(of: ".", with: ",") } ?? "4,4 km/h, puis la vôtre dès que vous marchez"], ["Métros", view?.live == true ? "En direct" : "Horaires prévus du 31"], ["Sans réseau", "Tout le calcul se fait dans l'iPhone. Seul le fond de carte a besoin d'internet."]]
+    }
+    private var switches: [[String]] {
+        (location.allowed ? [] : [["Activer ma position", "geo", "white"]]) + [["Consignes à voix haute : \(voice ? "activées" : "coupées")", "voice", voice ? "mint" : "dark"], [preview != nil ? "Quitter l'aperçu" : "Essayer l'app à une autre heure", "prev31", "dark"], ["Animations : \(effects ? "activées" : "coupées, batterie préservée")", "fx", "dark"]]
     }
     private func effectsOf(_ v: NightView) {
         if let m = v.moved { changed(m, v) }
@@ -162,7 +176,7 @@ enum Tab: String, CaseIterable, Identifiable {
     }
     private func changed(_ m: String, _ v: NightView) {
         if m == "fin" { finish(); return }
-        save(); sheet = nil; buzz(.success); stopWarned = false
+        save(); sheet = nil; bigMap = false; buzz(.success); stopWarned = false
         if m == "resto" { yum = false; say("Bien arrivés chez Mr Zhang") }
         if !foreground, m != "resto", !LiveCenter.shared.running { Notifier.shared.now("step", v.title, v.body.isEmpty ? v.then : v.body) }
     }

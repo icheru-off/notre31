@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "3.0"
+    CURRENT_PROJECT_VERSION: "4"
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     GENERATE_INFOPLIST_FILE: NO
@@ -21,6 +21,7 @@ targets:
       - path: Shared
       - path: Resources/Assets.xcassets
       - path: Resources/Fonts
+        excludes: ["*.txt"]
       - path: Resources/JS
         buildPhase: resources
     dependencies:
@@ -56,7 +57,7 @@ targets:
         NSLocationWhenInUseUsageDescription: Pour vous guider du restaurant jusqu'à la maison. Votre position reste sur ce téléphone.
         NSLocationTemporaryUsageDescriptionDictionary: { guidage: Le guidage rue par rue a besoin de la position exacte. }
         ITSAppUsesNonExemptEncryption: false
-        UIAppFonts: [N31Display-Bold.ttf, N31Display-Semi.ttf, N31Text-Regular.ttf, N31Text-Semi.ttf, N31Text-Bold.ttf]
+        UIAppFonts: [N31Geist-Medium.ttf, N31Geist-Semi.ttf, N31Geist-Bold.ttf]
   Notre31Live:
     type: app-extension
     platform: iOS
@@ -64,6 +65,7 @@ targets:
       - path: Widget
       - path: Shared
       - path: Resources/Fonts
+        excludes: ["*.txt"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fr.fixitservice.notre31.live
@@ -78,7 +80,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: fr
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
-        UIAppFonts: [N31Display-Bold.ttf, N31Display-Semi.ttf, N31Text-Regular.ttf, N31Text-Semi.ttf, N31Text-Bold.ttf]
+        UIAppFonts: [N31Geist-Medium.ttf, N31Geist-Semi.ttf, N31Geist-Bold.ttf]
   Notre31Tests:
     type: bundle.unit-test
     platform: iOS

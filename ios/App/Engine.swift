@@ -13,7 +13,7 @@ import JavaScriptCore
         ctx = c
         var failure: String?
         c.exceptionHandler = { _, e in failure = e?.toString(); NSLog("N31 moteur : %@", e?.toString() ?? "?") }
-        for f in ["data", "engine", "bridge"] {
+        for f in ["data", "engine", "bento", "bridge"] {
             guard let u = Bundle.main.url(forResource: f, withExtension: "js"), let s = try? String(contentsOf: u, encoding: .utf8) else { NSLog("N31 fichier absent : %@", f); return nil }
             c.evaluateScript(s, withSourceURL: u)
         }
@@ -49,7 +49,7 @@ struct Input: Encodable { var now: Double, wall: Double, preview: Bool, pos: [Do
 /// Position filtrée et calée sur la rue par le moteur.
 struct Fixed: Decodable, Equatable { let p: [Double]; let acc: Double; let src: String; let on: Bool; let v: Double?; let wrong: Bool; let crs: Double? }
 struct Ride: Decodable, Equatable { let next: String; let left: Int; let dest: String }
-/// Ce qu'il faut chercher des yeux : la plaque de rue, la ligne, l'enseigne.
+/// Ce qu'il faut chercher des yeux : la rue, la ligne, l'enseigne.
 struct Sign: Decodable, Equatable { let skin: String, top: String, name: String, caps: Bool, line: String?, icon: String?, big: String?, deg: Double?, dist: String? }
 struct Turn: Decodable, Equatable { let deg: Double; let icon: String?; let over: String; let text: String }
 struct Train: Decodable, Equatable, Identifiable { let m: Double; let t: String; let w: Int; let rt: Bool; var id: Double { m } }

@@ -14,6 +14,15 @@ import XCTest
         }
         XCTAssertEqual(seen.count, 13); XCTAssertNil(e.lastError)
     }
+    /// Chaque tuile de chaque écran se lit et tient sur six colonnes.
+    func testTiles() throws {
+        let e = try XCTUnwrap(Engine()); struct I: Encodable { let tab: String, pop: String?, home: Bool, duo: Bool, testing: Bool, status: [[String]], buttons: [[String]] }
+        for m in stride(from: -300.0, through: 110, by: 2) { for t in ["now", "spot", "home", "info"] {
+            _ = e.raw("state", input(m)); let r: [Row] = try XCTUnwrap(e.call("rows", I(tab: t, pop: nil, home: false, duo: false, testing: false, status: [["Position", "Active"]], buttons: [["Animations", "fx", "dark"]])), "\(t) \(m) : \(e.lastError ?? "")")
+            XCTAssertFalse(r.isEmpty); for x in r { XCTAssertEqual(x.t.map(\.w).reduce(0, +), 6); for y in x.t { if let n = y.img { XCTAssertNotNil(UIImage(named: n), n) } } }
+        } }
+        for f in ["N31Geist-Medium", "N31Geist-Semi", "N31Geist-Bold"] { XCTAssertNotNil(UIFont(name: f, size: 20), f) }
+    }
     func testGeometry() throws { let g: Geometry = try XCTUnwrap(Engine()?.call("geometry")); XCTAssertGreaterThan(g.routes["aller"]!.count, 40); XCTAssertEqual(g.lines.count, 6); XCTAssertEqual(g.pts["resto"]!.count, 2) }
 
     /// Toute la nuit avec GPS : chaque étape doit s'enchaîner seule.

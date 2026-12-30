@@ -452,7 +452,7 @@ function create(D) {
       }
     }
     if (id === 'metro') {
-      const o = g.st ? { line: g.line, ride: g.ride, stop: g.stop, n: g.sn, direct: g.direct, id: g.st } : pickQuiet() || { line: '2', ride: 31, stop: 'Nation', n: 'Victor Hugo', id: 'victorhugo' }, s = g.board != null ? g.board : C.preview ? 52 : null;
+      const o = g.st ? { line: g.line, ride: g.ride, stop: g.stop, n: g.sn, direct: g.direct, id: g.st } : (C.preview ? null : pickQuiet()) || { line: '2', ride: 31, stop: 'Nation', n: 'Victor Hugo', id: 'victorhugo' }, s = g.board != null ? g.board : C.preview ? 52 : null;
       v.title = `Ligne ${o.line}, direction ${DIRN[o.line]}`; v.target = o.direct ? PT.belair : PT.nation; v.body = `Descendez à ${o.stop}.${o.line === '2' ? ' Le métro passe Étoile et Ternes sans s\'arrêter.' : ''}`; v.main = s === null ? 'On est dedans' : 'On est arrivés'; v.line = o.line;
       if (s !== null) { v.progress = clamp((n - s) / o.ride, 0, 1); v.count = { to: s + o.ride, label: 'avant ' + o.stop }; v.then = o.direct ? 'Ensuite, 11 min à pied.' : 'Ensuite, la 1 direction Château de Vincennes, un seul arrêt.'; }
       else if (STATIONS[o.id]) v.trains = { line: o.line, dir: DIRN[o.line], at: o.n, list: trainList(o.id, o.line, n) };
@@ -586,7 +586,7 @@ function create(D) {
     const w = SPAN[1] - SPAN[0]; if (C.preview || !C.guide) return clamp((C.now - SPAN[0]) / w, 0, 1);
     const i = IX[leg()], r = RIBBON[i], l = chain().legs[i], k = l && l.b > l.a ? clamp((C.now - l.a) / (l.b - l.a), 0, 1) : .5; return clamp((r.a + (r.b - r.a) * k - SPAN[0]) / w, 0, 1);
   }
-  return { sign, RIBBON, SPAN, ribbonAt, C, D, PT, STATIONS, SPOTS, GATES, LEGS, IX, LEVEL, DIRN, hm, dur, mtr, dist, along, alongAt, walkMin, crowd, srcTxt, risk, riskTxt, riskWhy, closure, shutByName, departures, trainList, homeOptions, anyRoute, spotOptions, chain, view, auto, move, next, start, startLeg, pick, leg, legByClock, here, gpos, planned, inParis, nearby, latestLeave, arriveIfLeave, queueAt, avenue, troubles, trouble, trains, live, infoOf, score, lastTxt, track, rideOf, stops, nrm, digest, FEEDS, MIDNIGHT };
+  return { lvl, rideCount: id => { const r = rideOf(id); if (!r) return 0; return r.L.st.filter(x => x[1] > r.x0 + .01 && x[1] <= r.x1 + .01).length; }, sign, RIBBON, SPAN, ribbonAt, C, D, PT, STATIONS, SPOTS, GATES, LEGS, IX, LEVEL, DIRN, hm, dur, mtr, dist, along, alongAt, walkMin, crowd, srcTxt, risk, riskTxt, riskWhy, closure, shutByName, departures, trainList, homeOptions, anyRoute, spotOptions, chain, view, auto, move, next, start, startLeg, pick, leg, legByClock, here, gpos, planned, inParis, nearby, latestLeave, arriveIfLeave, queueAt, avenue, troubles, trouble, trains, live, infoOf, score, lastTxt, track, rideOf, stops, nrm, digest, FEEDS, MIDNIGHT };
 }
 root.N31Engine = { create };
 if (typeof module !== 'undefined' && module.exports) module.exports = { create };

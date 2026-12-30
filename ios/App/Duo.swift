@@ -121,38 +121,40 @@ struct DuoView: View {
         let a = p.coord, b = s.p.coord; return (a.distance(b), night.heading.map { a.bearing(to: b) - $0 })
     }
     var body: some View {
+        let on = duo.state == .linked
         ScrollView {
-            VStack(spacing: 16) {
-                HStack(alignment: .center) { Head("Se retrouver"); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).frame(width: 46, height: 46).background(Color.carte2, in: RoundedRectangle(cornerRadius: 10)) }.buttonStyle(Press()).accessibilityLabel("Fermer") }.padding(.top, 6)
-                plates
-                Text(status).font(.text(18)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("duoStatus")
-                if duo.state != .linked, let s = duo.spot { Button("Aller à sa dernière position") { if let u = URL(string: "https://maps.apple.com/?daddr=\(s.p[0]),\(s.p[1])&dirflg=w") { open(u) } }.buttonStyle(BigButton()) }
+            VStack(spacing: 10) {
+                hero(on)
+                Text(status).font(.t(17, .semi)).lineSpacing(2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(18).background(Color.tuile, in: shape).accessibilityIdentifier("duoStatus")
+                if !on, let s = duo.spot { Tap(a: "plans:\(s.p[0]),\(s.p[1])") { label("Aller à sa dernière position", .white) } }
                 if duo.paired == nil {
-                    Button(duo.pairing ? "Recherche en cours…" : "Relier nos deux iPhone") { duo.start(pairing: true) }.buttonStyle(BigButton()).disabled(duo.pairing).accessibilityIdentifier("duoPair")
-                    VStack(alignment: .leading, spacing: 11) { row("1", "Installez l'app sur les deux iPhone."); row("2", "Mettez-les côte à côte, ouvrez cette page et appuyez sur le bouton des deux côtés."); row("3", "C'est fait une fois pour toutes. Faites-le avant de partir.") }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
+                    Button { duo.start(pairing: true) } label: { label(duo.pairing ? "Recherche en cours…" : "Relier nos deux iPhone", .white, 68) }.buttonStyle(Press()).disabled(duo.pairing).accessibilityIdentifier("duoPair")
+                    HStack(spacing: 10) { step("Installez l'app sur les deux iPhone.", Tint.of("lilac")); step("Côte à côte, appuyez ici des deux côtés.", Tint.of("amber")); step("C'est fait. À faire avant de partir.", Tint.of("mint")) }.fixedSize(horizontal: false, vertical: true)
                 } else {
-                    ShareSpot()
-                    LinkButton("Oublier l'autre iPhone") { duo.forget() }
+                    HStack(spacing: 10) { Tap(a: "share") { label("Envoyer ma position", .tuile) }; Button { duo.forget() } label: { label("Oublier l'autre iPhone", .tuile) }.buttonStyle(Press()) }
                 }
-                Text("Les deux iPhone se parlent directement, même quand le réseau tombe à minuit. Portée : environ 50 m, moins dans une foule dense. Rien ne passe par un serveur.").font(.text(15)).foregroundStyle(Color.brume).multilineTextAlignment(.center)
-            }.padding(20)
+                Text("Les deux iPhone se parlent directement, même quand le réseau tombe à minuit. Portée : environ 50 m, moins dans une foule dense. Rien ne passe par un serveur.").font(.t(14)).lineSpacing(1.5).foregroundStyle(Color.doux).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 4)
+            }.padding(.horizontal, 12).padding(.top, 20).padding(.bottom, 24)
         }
-        .background(Color.fond.ignoresSafeArea()).foregroundStyle(Color.email).onAppear { duo.start() }
+        .background(Color.fond.ignoresSafeArea()).foregroundStyle(.white).onAppear { duo.start() }
     }
-    /// Deux plaques, comme sur l'écran principal : la direction, puis la distance.
-    private var plates: some View {
-        let a = aim, on = duo.state == .linked, k = Skin.of(on ? "scene" : "maison")
-        return VStack(spacing: 8) {
-            ZStack {
-                Enamel(face: .email, ink: .noir, edge: k.bord, radius: 15, edgeWidth: 5, gloss: false)
-                if let d = a?.deg { Image(systemName: "arrow.up").font(.system(size: 104, weight: .heavy)).foregroundStyle(k.plaque).rotationEffect(.degrees(d)).animation(.spring(duration: 0.5), value: d) }
-                else { Image(systemName: "iphone.gen3.radiowaves.left.and.right").font(.system(size: 78, weight: .semibold)).foregroundStyle(k.plaque).symbolEffect(.variableColor.iterative, isActive: duo.state == .searching) }
-            }.frame(height: 176)
-            ZStack {
-                Enamel(face: k.plaque, ink: k.encre, edge: k.bord, radius: 15, edgeWidth: 5)
-                VStack(spacing: 0) { Text(on ? "L'autre iPhone" : duo.spot != nil ? "Dernière position" : "Vos deux iPhone").font(.fixedText(17, .semibold)); Text(a.map(far) ?? (on ? "Reliés" : "Pas encore reliés")).font(.fixedDisplay(54)).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()) }.foregroundStyle(k.encre).padding(.horizontal, 20)
-            }.frame(height: 112)
-        }.accessibilityElement(children: .combine)
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 28, style: .continuous) }
+    private func label(_ t: String, _ c: Color, _ h: CGFloat = 60) -> some View { Text(t).font(.n(17, .semi)).tracking(-0.4).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).foregroundStyle(c == .white ? Color.fond : .white).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: h).background(c, in: shape) }
+    private func step(_ t: String, _ k: Tint) -> some View { Text(t).font(.n(15, .semi)).tracking(-0.2).foregroundStyle(k.ink).fixedSize(horizontal: false, vertical: true).padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).frame(minHeight: 112).background(k.bg, in: shape) }
+    /// Une grande tuile rose : la distance, et la flèche qui tourne vers l'autre.
+    private func hero(_ on: Bool) -> some View {
+        let a = aim, k = Tint.of("pink")
+        return ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(k.bg)
+            GeometryReader { g in
+                if let d = a?.deg { Image("fleche-tout").resizable().scaledToFit().frame(height: g.size.height * 0.52).rotationEffect(.degrees(d)).animation(.spring(duration: 0.5), value: d).position(x: g.size.width / 2, y: g.size.height * 0.68) }
+                else { Image("phones").resizable().scaledToFit().frame(width: g.size.width * 0.8, height: g.size.height * 0.64).position(x: g.size.width / 2, y: g.size.height * 0.68) }
+            }.accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack { Text(on ? "L'autre iPhone" : duo.spot != nil ? "Dernière position" : "Se retrouver").font(.n(16, .semi)); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white).frame(width: 46, height: 46).background(Color.fond, in: Circle()) }.buttonStyle(Press()).accessibilityLabel("Fermer") }
+                Text(a.map(far) ?? (on ? "Reliés" : "Pas encore reliés")).gros(50, 0.055).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()).accessibilityAddTraits(.isHeader)
+            }.padding(.leading, 20).padding(.trailing, 12).padding(.top, 12)
+        }.foregroundStyle(k.ink).frame(height: 372).accessibilityElement(children: .contain)
     }
     private func far(_ a: (m: Double, deg: Double?, sharp: Bool)) -> String {
         if a.sharp, a.m < 2 { return "Juste à côté" }
@@ -164,5 +166,4 @@ struct DuoView: View {
         if let s = duo.spot { return "Hors de portée. Dernière position reçue à \(Date(timeIntervalSince1970: s.at).formatted(date: .omitted, time: .shortened))." }
         return duo.paired != nil ? "Recherche de l'autre iPhone. Gardez l'app ouverte sur les deux." : duo.pairing ? "Appuyez aussi sur le bouton de l'autre iPhone." : "Reliez vos deux iPhone avant la soirée."
     }
-    private func row(_ n: String, _ t: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 13) { Text(n).font(.display(28)).frame(width: 16); Text(t).font(.text(17)).fixedSize(horizontal: false, vertical: true) } }
 }
