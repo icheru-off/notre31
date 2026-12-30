@@ -5,7 +5,7 @@
    Une tuile : k = genre, w = largeur en sixièmes, c = couleur, a = action au toucher. */
 function create(E) {
   const { C, D, hm, dur } = E, LEVEL = E.LEVEL, TONE = ['', 'mint', 'amber', 'orange', 'coral'], LC = { 1: 'l1', 2: 'blue', 6: 'l6', 9: 'l9', 11: 'l11' };
-  const BOX = { center: [.31, .03, -.03, .03, 'b'], right: [.27, -.13, -.02, -.02, 'br'], bol: [.35, -.02, -.05, .2, 'br'], side: [.08, .05, .45, .52, 'tr'], bottom: [.5, -.05, -.05, .12, 'br'], half: [.47, -.2, -.03, .02, 'br'], tower: [.35, .06, -.02, .06, 'b'], home: [.26, .03, -.02, .36, 'br'], turn: [.09, .05, .53, .5, 'tr'], tall: [.08, .12, .47, .12, 'c'], stat: [.36, .03, -.04, .56, 'br'], level: [.47, .03, -.12, .3, 'br'], photo: [.08, .035, .08, .7, 'r'], pic: [.06, .05, .02, .05, 'c'], low: null };
+  const BOX = { center: [.31, .03, -.03, .03, 'b'], right: [.27, -.13, -.02, -.02, 'br'], bol: [.35, -.02, -.05, .2, 'br'], side: [.08, .05, .45, .52, 'tr'], bottom: [.5, -.05, -.05, .12, 'br'], half: [.47, -.2, -.03, .02, 'br'], tower: [.35, .06, -.02, .06, 'b'], home: [.26, .03, -.02, .36, 'br'], turn: [.09, .05, .53, .5, 'tr'], tall: [.08, .12, .47, .12, 'c'], stat: [.36, .03, -.04, .56, 'br'], level: [.47, .03, -.12, .3, 'br'], photo: [.08, .035, .08, .7, 'r'], pic: [.06, .05, .02, .05, 'c'], pick: [.36, .03, -.05, .48, 'br'], low: null };
   const T = (k, w, c, x) => { const t = { k, w, c, ...x }; if (t.img) { const b = BOX[t.pos || (t.tall ? 'tall' : k)]; if (b) t.box = b; } return t; }, R = (h, t, f) => ({ h, f: f === undefined ? 1 : f, t: t.filter(Boolean) });
   const lv = c => ({ n: c.n, t: LEVEL[c.n] }), two = s => { const m = /^(~?[\d.,\s\u00a0]*\d)[\s\u00a0](m|km|min)$/.exec(s); return m ? { big: m[1], unit: m[2] } : { big: s, unit: null }; };
   const stat = (w, c, top, v, x) => T('stat', w, c, { top, ...two(String(v || '–')), ...x });
@@ -76,7 +76,7 @@ function create(E) {
   function pop(p) {
     if (p === 'list') {
       const l = E.troubles(), rows = [R(196, [T('hero', 6, 'orange', { top: 'Dites ce qui se passe', title: 'Un imprévu ?', img: 'cone', pos: 'side' })])];
-      for (let i = 0; i < l.length; i += 2) rows.push(R(112, l.slice(i, i + 2).map(t => T('pick', l.length - i === 1 ? 6 : 3, 'white', { title: t.t, a: 'tr:' + t.k }))));
+      for (let i = 0; i < l.length; i += 2) rows.push(R(112, l.slice(i, i + 2).map(t => T('pick', l.length - i === 1 ? 6 : 3, 'white', { title: t.t, a: 'tr:' + t.k, img: { late: 'fleche-tout', lost: 'phones', stuck: 'metro', gate: 'portique', closed: 'metro', crush: 'foule' }[t.k] }))));
       return rows.concat(R(60, [T('btn', 6, 'dark', { t: 'Fermer', a: 'close' })]));
     }
     const rows = [R(0, [T('hero', 6, 'orange', { top: 'Voici quoi faire', title: p.title, body: p.body, img: 'cone', pos: 'low' })])];

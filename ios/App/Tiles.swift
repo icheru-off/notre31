@@ -335,7 +335,7 @@ struct TextTile: View {
     }
 }
 struct PickTile: View { let t: Tile
-    var body: some View { VStack(alignment: .leading, spacing: 5) { Text(t.title ?? "").gros(20, 0.03).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true); if let s = t.sub { Text(s).font(.n(15, .semi)).foregroundStyle(Tint.of(t.c).soft) } }.padding(16).frame(minHeight: 72) } }
+    var body: some View { VStack(alignment: .leading, spacing: 5) { Text(t.title ?? "").gros(20, 0.03).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true); if let s = t.sub { Text(s).font(.n(15, .semi)).foregroundStyle(Tint.of(t.c).soft) } }.frame(maxWidth: t.img != nil && t.w == 6 ? 200 : .infinity, alignment: .leading).padding(16).frame(minHeight: 72).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background { Pic(t: t) } } }
 struct PhotoTile: View {
     let t: Tile
     var body: some View {
