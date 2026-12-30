@@ -106,9 +106,15 @@ struct NightMap: View {
     struct AlongIn: Encodable { let route: String; let p: [Double] }
 
     // MARK: calque animé
+    /// Repères à ne pas recouvrir par le tracé : position et demi-largeur.
+    private var holes: [(CLLocationCoordinate2D, Double)] {
+        var h = pins.map { ($0.p, $0.big ? 21.0 : $0.spot && $0.symbol == nil ? 13 : 16) }
+        if let v = night.view { h.append((v.here.coord, 13)) }
+        return h
+    }
     private func effects(_ proxy: MapProxy) -> some View {
         TimelineView(.animation(minimumInterval: night.effects ? 1 / 30 : 1 / 12, paused: phase == .background)) { t in
-            Canvas { g, s in fx.draw(&g, s, t.date, proxy, night, lines, route) }
+            Canvas { g, s in fx.draw(&g, s, t.date, proxy, night, lines, route, holes) }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
@@ -137,11 +143,13 @@ struct MeDot: View {
     private var sets: [TrainSet] = [], setsAt = Date.distantPast, setsKey = ""
     private struct In: Encodable { let keys: [String]; let now: Double }
 
-    func draw(_ g: inout GraphicsContext, _ s: CGSize, _ d: Date, _ proxy: MapProxy, _ n: Night, _ keys: [String], _ route: String?) {
+    func draw(_ g: inout GraphicsContext, _ s: CGSize, _ d: Date, _ proxy: MapProxy, _ n: Night, _ keys: [String], _ route: String?, _ holes: [(CLLocationCoordinate2D, Double)]) {
         guard let v = n.view, let geo = n.geo else { return }
         let dt = fire.dt(d), t = d.timeIntervalSinceReferenceDate, a = CLLocationCoordinate2D(latitude: 48.87345, longitude: 2.2962), b = CLLocationCoordinate2D(latitude: 48.86930, longitude: 2.3098)
         func pt(_ c: CLLocationCoordinate2D) -> CGPoint? { proxy.convert(c, to: .local) }
-        if let r = route, let line = geo.routes[r], line.count > 2 { road(&g, s, line.map { pt($0.coord) }) }   // par-dessus les immeubles en 3D
+        var m = g                                                        // le tracé contourne les repères
+        for h in holes { if let p = pt(h.0) { m.clip(to: Path(ellipseIn: CGRect(x: p.x - h.1, y: p.y - h.1, width: h.1 * 2, height: h.1 * 2)), options: .inverse) } }
+        if let r = route, let line = geo.routes[r], line.count > 2 { road(&m, s, line.map { pt($0.coord) }) }   // par-dessus les immeubles en 3D
         guard n.effects else { return }
         if v.avenue > 0, let p0 = pt(a), let p1 = pt(b) {
             let len = hypot(p1.x - p0.x, p1.y - p0.y), nx = -(p1.y - p0.y) / max(1, len), ny = (p1.x - p0.x) / max(1, len), sc = len / 1100
@@ -165,7 +173,7 @@ struct MeDot: View {
         }
         if let r = route, let line = geo.routes[r], line.count > 2 {
             let k = (t * 0.16).truncatingRemainder(dividingBy: 1)
-            for i in 0..<12 { let u = k - Double(i) * 0.007; guard u > 0, let p = pt(Self.at(line, u)) else { continue }; let z = 4.6 * (1 - Double(i) / 16); g.fill(Path(ellipseIn: CGRect(x: p.x - z, y: p.y - z, width: z * 2, height: z * 2)), with: .color(Color(hex: "#FFF6DF").opacity(1 - Double(i) / 12))) }
+            for i in 0..<12 { let u = k - Double(i) * 0.007; guard u > 0, let p = pt(Self.at(line, u)) else { continue }; let z = 4.6 * (1 - Double(i) / 16); m.fill(Path(ellipseIn: CGRect(x: p.x - z, y: p.y - z, width: z * 2, height: z * 2)), with: .color(Color(hex: "#FFF6DF").opacity(1 - Double(i) / 12))) }
         }
         let on = n.minute >= 0 && n.minute < 10
         if on, let p = pt(.init(latitude: 48.87379, longitude: 2.29504)) { fire.next -= dt; if fire.next < 0 { fire.launch(p.x + .random(in: -46...46), p.y, p.y - .random(in: 46...128), false); fire.next = .random(in: 0.2...0.6) } }
