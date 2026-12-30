@@ -17,7 +17,7 @@ function out(moved) {
     dinner: dinner ? { since: dur(dinner.since), scen: dinner.scen, crowd: dinner.crowd, crowdN: dinner.crowdN, leave: dinner.leave, latest: dinner.latest, bill: dinner.bill } : null,
     count: v.count, progress: v.progress == null ? null : v.progress, mood: v.mood, line: v.line ? String(v.line) : null,
     chain: v.chain.map(x => ({ id: x.id, t: x.t, c: x.c, state: x.state, how: x.how || '', at: x.at, dur: x.dur || '', drift: Math.round(x.drift || 0) })),
-    margin: v.margin == null ? null : Math.round(v.margin), homeAt: v.homeAt, leaveAt: v.leaveAt, latest: v.latest, now: hm(C.now), here: E.here(), real: E.inParis(), avenue: E.avenue(C.now),
+    margin: v.margin == null ? null : Math.round(v.margin), homeAt: v.homeAt, leaveAt: v.leaveAt, latest: v.latest, now: hm(C.now), here: E.here(), real: !!E.inParis(), avenue: E.avenue(C.now),
     guide: !!g, board: g && g.board != null ? g.board : null, msg: (g && g.msg) || null, moved: moved || null, live: !!E.live(), liveAt: E.live() ? E.live().at : null,
     lines: { rdv: ['11c', '2d'], m11: ['11c', '2d'], corr: ['11c', '2d'], m2: ['2d'], back: [KEYS[s ? s.line : 2]], metro: [KEYS[v.line || 2]], change: ['1v'], home: ['1v'] }[v.id] || [],
   };

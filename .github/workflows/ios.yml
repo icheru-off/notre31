@@ -32,7 +32,7 @@ jobs:
           cd ios && set -o pipefail
           D=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[(k,x['name'],x['udid']) for k,v in d.items() if 'iOS' in k for x in v if 'Pro' in x['name'] and 'iPhone' in x['name'] and 'Max' not in x['name']];l.sort(key=lambda a:([int(n) for n in a[0].split('iOS-')[1].split('-')],a[1]));print(l[-1][2]);print(l[-1],file=sys.stderr)")
           echo "UDID=$D" >> $GITHUB_ENV
-          xcrun simctl boot $D || true; xcrun simctl bootstatus $D -b
+          xcrun simctl boot $D || true; xcrun simctl bootstatus $D -b > /dev/null
           xcrun simctl status_bar $D override --time 21:52 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           xcodebuild -project Notre31.xcodeproj -scheme Notre31 -destination "id=$D" -derivedDataPath build/sim -resultBundlePath out/result.xcresult CODE_SIGNING_ALLOWED=NO test > test.log 2>&1 || { grep -E "error:|failed|Fatal|crash" test.log | sort -u | cut -c1-320 | head -60; false; }
           grep -E "Test Case.*(passed|failed)|Executed" test.log | tail -30
@@ -45,13 +45,14 @@ jobs:
           m=json.load(open('out/att/manifest.json'))
           for t in m:
               for a in t.get('attachments',[]):
-                  n=re.sub(r'_\d+_[0-9A-F-]{36}','',a.get('suggestedHumanReadableName',a['exportedFileName'])); shutil.copy('out/att/'+a['exportedFileName'],'out/shots/'+n)
-          print(sorted(os.listdir('out/shots')))
+                  n=re.sub(r'[^\w. -]','',re.sub(r'_\d+_[0-9A-F-]{36}','',a.get('suggestedHumanReadableName',a['exportedFileName'])))
+                  if n.endswith(('.png','.ips','.txt')): shutil.copy('out/att/'+a['exportedFileName'],'out/shots/'+n)
+          print(len(os.listdir('out/shots')))
           P
           cp build.log test.log out/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: resultats, path: "ios/out/**\n!ios/out/result.xcresult/**\n!ios/out/att/**", retention-days: 5 }
+        with: { name: resultats, path: "ios/out/Notre31.ipa\nios/out/shots/**\nios/out/*.txt\nios/out/*.log", retention-days: 5 }
       - name: Bilan
         if: steps.tests.outcome == 'failure'
         run: exit 1

@@ -319,15 +319,16 @@ function report(id, l) {
 }
 
 /* ---------- position et vitesse ---------- */
-let watch = null, fix = null;
+let watch = null, fix = null, fixAt = 0;
 function geoStart() {
   if (S.geo === 'test' || watch !== null) return; if (!('geolocation' in navigator) || !window.isSecureContext) { S.geo = 'err'; return render(); }
-  watch = navigator.geolocation.watchPosition(p => {
-    const np = [p.coords.latitude, p.coords.longitude], t = Date.now(), moved = !C.pos || dist(C.pos, np) > 6, first = S.geo !== 'on'; C.pos = np; C.acc = p.coords.accuracy; S.geo = 'on'; store.set('geo', 1);
+  fixAt = Date.now(); watch = navigator.geolocation.watchPosition(p => {
+    const np = [p.coords.latitude, p.coords.longitude], t = Date.now(), moved = !C.pos || dist(C.pos, np) > 6, first = S.geo !== 'on'; C.pos = np; C.acc = p.coords.accuracy; fixAt = t; S.geo = 'on'; store.set('geo', 1);
     if (['go', 'back', 'home'].includes(E.leg()) && C.acc < 35) { if (!fix) fix = { t, p: np }; else if (t - fix.t > 25000) { const v = dist(fix.p, np) * 1.08 / ((t - fix.t) / 60000); if (v > 28 && v < 125) C.speed = C.speed ? C.speed * .7 + v * .3 : 37 + v * .5; fix = { t, p: np }; } } else fix = null;
     if (moved || first) render();
   }, e => { S.geo = e.code === 1 ? 'no' : 'err'; if (e.code === 1) geoStop(); render(); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
 }
+function geoCheck() { if (watch !== null && S.geo === 'on' && Date.now() - fixAt > 20000) { fixAt = Date.now(); geoStop(); geoStart(); } } // Safari oublie parfois de donner des nouvelles : on relance
 function geoStop() { if (watch !== null) { navigator.geolocation.clearWatch(watch); watch = null; } }
 let wl = null; async function lock() { try { if ('wakeLock' in navigator && !document.hidden) wl = await navigator.wakeLock.request('screen'); } catch { /* économie d'énergie */ } }
 function unlock() { try { if (wl) wl.release(); } catch { /* déjà libéré */ } wl = null; }
@@ -354,7 +355,7 @@ if (!isNight() && S.off === null) S.off = -130; if (S.off === null) restore();
 if (!store.get('seen', 0) && !q.has('t')) { $('#welcome').hidden = false; const c = document.createElement('canvas'); $('.w-sky').append(c); if (window.FX) FX.welcome(c); } else if (store.get('geo', 0)) geoStart();
 sync(); initMap(); render(); refresh(true); if (C.guide) lock();
 let was = isNight(); setInterval(() => { if (document.hidden) return; const n = isNight(); if (n && !was) { S.off = null; restore(); fkey = ''; render(); } was = n; if (S.off === null) { sync(); roll(); } }, 1000);
-setInterval(() => { if (!document.hidden && !S.play) { render(); refresh(); } }, 5000);
+setInterval(() => { if (!document.hidden && !S.play) { geoCheck(); render(); refresh(); } }, 5000);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname))) { const w = navigator.serviceWorker; w.register('sw.js').catch(() => {}); w.addEventListener('message', e => { if (e.data && e.data.tiles !== undefined) { S.tiles = e.data.tiles; if (S.tab === 'info') render(); } }); w.ready.then(r => { if (r.active) r.active.postMessage('cache'); }).catch(() => {}); }
 window.N31 = { S, E, C, D, render, refresh, act, get map() { return map; }, get fkey() { return fkey; } };
 })();
