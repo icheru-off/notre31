@@ -45,7 +45,10 @@ import JavaScriptCore
 
 // MARK: - Ce que renvoie le moteur
 
-struct Input: Encodable { var now: Double, wall: Double, preview: Bool, pos: [Double]?, acc: Double, speed: Double?, mode: String, home: [Double]? }
+struct Input: Encodable { var now: Double, wall: Double, preview: Bool, pos: [Double]?, acc: Double, speed: Double?, mode: String, home: [Double]?, still: Double?, vehicle: Double, wrong: Bool }
+/// Position filtrée et calée sur la rue par le moteur.
+struct Fixed: Decodable, Equatable { let p: [Double]; let acc: Double; let src: String; let on: Bool; let v: Double?; let wrong: Bool; let crs: Double? }
+struct Ride: Decodable, Equatable { let next: String; let left: Int; let dest: String }
 struct Turn: Decodable, Equatable { let deg: Double; let icon: String?; let over: String; let text: String }
 struct Train: Decodable, Equatable, Identifiable { let m: Double; let t: String; let w: Int; let rt: Bool; var id: Double { m } }
 struct Trains: Decodable, Equatable { let line: String; let dir: String; let at: String; let list: [Train] }
@@ -60,7 +63,7 @@ struct Step: Decodable, Equatable, Identifiable { let id: String; let t: String;
 struct NightView: Decodable, Equatable {
     let id: String, index: Int, total: Int, title: String, body: String, turn: Turn?, then: String, kpi: [[String]], warn: [String], main: String, target: [Double]?, route: String?
     let trains: Trains?, station: StationInfo?, spot: SpotInfo?, dinner: Dinner?, count: Count?, progress: Double?, mood: String, line: String?, chain: [Step]
-    let margin: Int?, homeAt: String, leaveAt: String?, latest: String, now: String, here: [Double], real: Bool, avenue: Double, guide: Bool, board: Double?, msg: String?, moved: String?, live: Bool, liveAt: Double?, lines: [String]
+    let margin: Int?, homeAt: String, leaveAt: String?, latest: String, now: String, here: [Double], real: Bool, avenue: Double, guide: Bool, board: Double?, msg: String?, moved: String?, live: Bool, liveAt: Double?, lines: [String], ride: Ride?
 }
 struct Part: Decodable, Equatable { let m: Double; let k: String; let t: String }
 struct HomeOption: Decodable, Equatable, Identifiable {

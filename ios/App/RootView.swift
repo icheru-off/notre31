@@ -22,6 +22,7 @@ struct RootView: View {
             .animation(.spring(duration: 0.4, bounce: 0.3), value: night.toast)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { TabRow() }
+        .sheet(isPresented: Binding(get: { night.duoOpen }, set: { night.duoOpen = $0; if !$0, !night.guiding { Duo.shared.stop() } })) { DuoView().environment(night).preferredColorScheme(.dark).presentationDragIndicator(.visible) }
         .overlay { if !night.welcomed { WelcomeView().transition(.move(edge: .top)) } }
         .animation(.smooth(duration: 0.5), value: night.welcomed)
     }
@@ -81,6 +82,12 @@ struct StatusPill: View {
             Text(night.preview != nil ? "Aperçu, horaires prévus" : live ? "Métros en direct" : "Horaires prévus").font(.text(15, .semibold))
         }
         .padding(.horizontal, 14).frame(height: 36).glassy(Capsule())
+        .overlay(alignment: .bottomLeading) {
+            if night.guiding, let m = night.me, m.src != "gps" || m.acc > 35 {        // on dit quand la position est moins sûre
+                HStack(spacing: 7) { Image(systemName: m.src == "pas" ? "figure.walk" : "antenna.radiowaves.left.and.right"); Text(m.src == "pas" ? "GPS faible, vos pas prennent le relais" : "Position à \(Int(m.acc)) m près") }
+                    .font(.text(14, .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 12).frame(height: 32).glassy(Capsule()).offset(y: 38).transition(.opacity)
+            }
+        }
     }
 }
 
@@ -130,7 +137,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Notre\n31 décembre").font(.display(38)).tracking(-1.6).foregroundStyle(Color.craie).fixedSize(horizontal: false, vertical: true)
                 Text("Où aller, où se placer, par où rentrer. L'app suit l'heure, votre position et les métros en direct.").font(.text(18)).foregroundStyle(Color.craie).fixedSize(horizontal: false, vertical: true)
-                Button("Activer ma position") { night.location.start(); night.welcomed = true }.buttonStyle(BigButton()).padding(.top, 8)
+                Button("Activer ma position") { night.location.start(); night.welcomed = true; Notifier.shared.ask() }.buttonStyle(BigButton()).padding(.top, 8)
                 Button("Continuer sans") { night.welcomed = true }.buttonStyle(BigButton(ghost: true)).accessibilityIdentifier("skip")
                 Text("Votre position reste sur ce téléphone. Elle n'est ni envoyée ni enregistrée.").font(.text(14)).foregroundStyle(Color.brume).frame(maxWidth: .infinity).multilineTextAlignment(.center)
             }

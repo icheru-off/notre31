@@ -7,10 +7,14 @@ struct NightMap: View {
     @Environment(\.scenePhase) private var phase
     @State private var cam: MapCameraPosition = .camera(MapCamera(centerCoordinate: .init(latitude: 48.8703, longitude: 2.2975), distance: 5200, heading: 0, pitch: 0))
     @State private var key = ""
-    @State private var free = false
+    @State private var mode: Follow = .trip
+    @State private var north = 0.0               // orientation de la carte, pour le cône de direction
     @State private var fx = MapFX()
 
     struct Pin: Identifiable { let id: String; let p: CLLocationCoordinate2D; let title: String; var symbol: String?; var line: String?; var color: Color = .or; var ink: Color = .or2; var big = false; var spot: Bool = false }
+
+    /// Ce que suit la caméra : le trajet, vous, vous et la boussole, ou rien quand on déplace la carte.
+    enum Follow { case trip, me, compass, free }
 
     var body: some View {
         MapReader { proxy in
@@ -21,19 +25,28 @@ struct NightMap: View {
                     if let r = route, let c = g.routes[r]?.map(\.coord) { MapPolyline(coordinates: c).stroke(Color.nuit, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)); MapPolyline(coordinates: c).stroke(Color.or, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)) }
                 }
                 ForEach(pins) { p in Annotation(p.title, coordinate: p.p) { PinDot(pin: p) }.annotationTitles(p.title.isEmpty ? .hidden : .automatic) }
-                if let v = night.view, v.real || night.preview != nil { Annotation("", coordinate: v.here.coord) { MeDot(real: v.real) }.annotationTitles(.hidden) }
+                if night.preview != nil, let v = night.view { Annotation("", coordinate: v.here.coord) { MeDot(real: false) }.annotationTitles(.hidden) }
+                if let p = night.position {                               // vous, toujours affiché : aperçu ou non, Paris ou non
+                    if let a = night.me?.acc, a > 14, a < 800 { MapCircle(center: p.coord, radius: a).foregroundStyle(Color(hex: "#7CC7FF").opacity(0.13)).stroke(Color(hex: "#7CC7FF").opacity(0.5), lineWidth: 1) }
+                    Annotation("", coordinate: p.coord) { MeDot(real: true, angle: night.heading.map { $0 - north }) }.annotationTitles(.hidden)
+                }
+                if let s = Duo.shared.spot, Duo.shared.paired != nil { Annotation("L'autre iPhone", coordinate: s.p.coord) { PinDot(pin: Pin(id: "duo", p: s.p.coord, title: "", symbol: "heart.fill", color: .lanterne, ink: .nuit)) } }
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
             .mapControlVisibility(.hidden)
             .overlay { effects(proxy) }
-            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in if !free { free = true } })
+            .onMapCameraChange(frequency: .continuous) { north = $0.camera.heading }
+            .onChange(of: cam.positionedByUser) { _, u in if u { mode = .free } }
         }
         .overlay(alignment: .topTrailing) {
-            Button { free = false; key = ""; if !night.location.allowed && night.position == nil { night.location.start() }; follow() } label: { Image(systemName: free ? "location" : "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(free ? Color.craie : Color.or).frame(width: 46, height: 46).glassy(Circle()) }.buttonStyle(.plain).padding(.trailing, 14).padding(.top, 62).accessibilityLabel("Me recentrer")
+            Button(action: recenter) { Image(systemName: ["location", "location.fill", "location.north.line.fill", "location"][[Follow.trip, .me, .compass, .free].firstIndex(of: mode) ?? 0]).font(.system(size: 18, weight: .semibold)).foregroundStyle(mode == .me || mode == .compass ? Color.or : Color.craie).frame(width: 50, height: 50).contentShape(Circle()).glassy(Circle()) }
+                .buttonStyle(.plain).padding(.trailing, 14).padding(.top, 60).accessibilityLabel("Me recentrer").accessibilityIdentifier("recenter")
         }
+        .onChange(of: night.position) { if mode == .me || mode == .compass { follow() } }
+        .onChange(of: night.heading) { if mode == .compass { follow() } }
         .onChange(of: camKey, initial: true) { follow() }
-        .onChange(of: night.tab) { free = false; key = ""; follow() }
-        .onChange(of: night.view?.id) { free = false; key = ""; follow() }
+        .onChange(of: night.tab) { mode = .trip; key = ""; follow() }
+        .onChange(of: night.view?.id) { if mode == .free { mode = .trip }; key = ""; follow() }
     }
 
     // MARK: contenu
@@ -69,6 +82,21 @@ struct NightMap: View {
     }
 
     // MARK: caméra
+    /// Un appui : sur vous. Un deuxième : la carte tourne avec vous. Un troisième : retour au trajet.
+    private func recenter() {
+        night.buzz(.light)
+        guard night.position != nil else {
+            if night.location.status == .denied || night.location.status == .restricted { night.say("Position refusée. Autorisez-la dans Réglages, Notre 31."); return }
+            night.location.start(); night.say("Recherche de votre position"); mode = .me; return
+        }
+        if night.location.blurred { night.location.sharpen() }
+        switch mode {
+        case .me: if night.heading != nil { mode = .compass; night.say("La carte tourne avec vous") } else { mode = .trip }
+        case .compass: mode = .trip; night.say("Vue du trajet")
+        default: mode = .me; night.say(night.me.map { "Vous êtes ici, à \(Int($0.acc)) m près" } ?? "Vous êtes ici")
+        }
+        key = ""; follow()
+    }
     private var camKey: String {
         guard let v = night.view else { return "" }
         return "\(night.tab)\(v.id)\(Int(v.here[0] * 9000))\(Int(v.here[1] * 6000))\(night.homes?.list.first?.key ?? "")\(v.spot?.id ?? "")"
@@ -81,7 +109,14 @@ struct NightMap: View {
         fly(MapCamera(centerCoordinate: c, distance: max(900, max(h * 3.3, w * 3.1)) * (pitch > 0 ? 1.05 : 1), heading: heading, pitch: pitch), 1)
     }
     private func follow() {
-        guard !free, let v = night.view, let g = night.geo else { return }
+        if mode == .free { return }
+        if mode != .trip {
+            guard let p = night.position?.coord else { return }
+            let turn = mode == .compass, wide = max(520, min(9000, (night.me?.acc ?? 10) * 9))
+            withAnimation(.smooth(duration: key == "me" ? 0.45 : 0.9)) { cam = .camera(MapCamera(centerCoordinate: p, distance: wide, heading: turn ? night.heading ?? 0 : 0, pitch: turn ? 50 : 0)) }
+            key = "me"; return
+        }
+        guard let v = night.view, let g = night.geo else { return }
         func at(_ k: String) -> CLLocationCoordinate2D { (g.pts[k] ?? [48.87, 2.3]).coord }
         let me = v.here.coord
         switch tab {
@@ -109,7 +144,8 @@ struct NightMap: View {
     /// Repères à ne pas recouvrir par le tracé : position et demi-largeur.
     private var holes: [(CLLocationCoordinate2D, Double)] {
         var h = pins.map { ($0.p, $0.big ? 21.0 : $0.spot && $0.symbol == nil ? 13 : 16) }
-        if let v = night.view { h.append((v.here.coord, 13)) }
+        if let p = night.position { h.append((p.coord, 13)) }
+        if night.preview != nil, let v = night.view { h.append((v.here.coord, 13)) }
         return h
     }
     private func effects(_ proxy: MapProxy) -> some View {
@@ -132,8 +168,16 @@ struct PinDot: View {
     }
 }
 struct MeDot: View {
-    let real: Bool
-    var body: some View { ZStack { Circle().fill((real ? Color(hex: "#7CC7FF") : Color.brume).opacity(0.28)).frame(width: 44, height: 44); Circle().fill(real ? Color(hex: "#2F9BFF") : Color.brume).overlay(Circle().strokeBorder(.white, lineWidth: 4)).frame(width: 24, height: 24) }.accessibilityLabel("Vous") }
+    let real: Bool; var angle: Double?
+    var body: some View {
+        let c = real ? Color(hex: "#2F9BFF") : Color.brume
+        ZStack {
+            if let angle { Cone().fill(LinearGradient(colors: [c.opacity(0.75), c.opacity(0)], startPoint: .bottom, endPoint: .top)).frame(width: 54, height: 46).offset(y: -25).rotationEffect(.degrees(angle)) }
+            Circle().fill(c.opacity(0.28)).frame(width: 40, height: 40)
+            Circle().fill(c).overlay(Circle().strokeBorder(.white, lineWidth: 4)).frame(width: 24, height: 24)
+        }.frame(width: 100, height: 100).allowsHitTesting(false).accessibilityLabel("Vous")
+    }
+    private struct Cone: Shape { func path(in r: CGRect) -> Path { Path { p in p.move(to: CGPoint(x: r.midX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.minY + 6)); p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY + 6), control: CGPoint(x: r.midX, y: r.minY - 6)); p.closeSubpath() } } }
 }
 
 @MainActor final class MapFX {

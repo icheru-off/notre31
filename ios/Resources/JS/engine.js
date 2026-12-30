@@ -4,7 +4,7 @@
 'use strict';
 function create(D) {
   /* ---------- contexte fourni par l'interface ---------- */
-  const C = { now: -300, preview: true, wall: 0, live: null, reports: [], pos: null, acc: null, speed: null, mode: 'calme', guide: null, log: {}, home: null, blocked: {} };
+  const C = { now: -300, preview: true, wall: 0, live: null, reports: [], pos: null, acc: null, speed: null, mode: 'calme', guide: null, log: {}, home: null, blocked: {}, raw: null, wrong: false, vehicle: 0, still: 0 };
   const MIDNIGHT = 1798758000;                                       // 1er janvier 2027, 0 h, heure de Paris (secondes)
   const KX = 73200, KY = 111200, PACE = 74;                          // 74 m/min : pas tranquille
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -89,8 +89,104 @@ function create(D) {
     if (id === 'metro') return alongAt(D.lines['2n'].g, .03 + (n - 52) / 31 * .97);
     return { rdv: PT.jourdain, m11: PT.jourdain, corr: PT.belleville, resto: PT.resto, gate: PT.controle, place: SPOTS['s-charron'].p, show: SPOTS['s-charron'].p, change: PT.nation, home: PT.vincennes }[id];
   }
-  const here = () => inParis() ? C.pos : planned();
-  const gpos = () => inParis() ? C.pos : C.preview ? planned() : null;
+  const here = () => !C.preview && inParis() ? C.pos : planned();        // l'aperçu montre la soirée prévue, jamais votre vraie position
+  const gpos = () => C.preview ? planned() : inParis() ? C.pos : null;
+
+  /* ---------- suivi précis : filtre de Kalman, calage sur le trajet, podomètre ----------
+     Le GPS saute entre les immeubles. On prédit la marche, on pèse chaque point selon sa précision, on écarte les sauts
+     impossibles, puis on cale le résultat sur la rue suivie. Quand le GPS faiblit, les pas font avancer la position. */
+  const track = (() => {
+    let S = null; const M = 111195;
+    const kx = la => M * Math.cos(la * Math.PI / 180), ll = () => [S.la + S.y / M, S.lo + S.x / kx(S.la)];
+    function init(e, acc) { S = { la: e.p[0], lo: e.p[1], x: 0, y: 0, vx: 0, vy: 0, a: acc * acc, b: 0, c: 1.4, t: e.t, seen: e.t, acc, rej: 0, s: null, ps: 0, route: null, dir: 1, wrong: false, v: S && S.v, hist: [], ah: [], cw: 0, crs: null, src: 'gps', off: 0, lost: 0, ped: S && S.ped, st: e.t }; }
+    function predict(t) {
+      const d = clamp(t - S.t, 0, 30); if (!d) return; const still = C.still > 8, q = still ? .02 : .22, f = Math.exp(-d / (still ? 1.5 : 25));
+      S.x += S.vx * d; S.y += S.vy * d; S.vx *= f; S.vy *= f;
+      S.a += 2 * d * S.b + d * d * S.c + q * d * d * d / 3; S.b = (S.b + d * S.c + q * d * d / 2) * f; S.c = S.c * f * f + q * d; S.t = t;
+    }
+    /* projection sur le trajet près de l'endroit attendu : deux rues voisines ne se confondent pas */
+    function near(g, p, s0) {
+      let best = null, cum = 0; const m = [p[1] * kx(p[0]), p[0] * M], k = kx(p[0]);
+      for (let i = 1; i < g.length; i++) {
+        const ax = g[i - 1][0] * k, ay = g[i - 1][1] * M, dx = g[i][0] * k - ax, dy = g[i][1] * M - ay, l = Math.hypot(dx, dy); if (!l) continue;
+        const u = clamp(((m[0] - ax) * dx + (m[1] - ay) * dy) / (l * l), 0, 1), off = Math.hypot(ax + dx * u - m[0], ay + dy * u - m[1]), at = cum + u * l, w = off + (s0 === null ? 0 : Math.max(0, Math.abs(at - s0) - 45) * .55);
+        if (!best || w < best.w) best = { w, off, at }; cum += l;
+      }
+      best.total = cum; return best;
+    }
+    const med = l => l.map(x => x[1]).sort((x, y) => x - y)[l.length >> 1];
+    function snap(name) {                                             // avance le long de la rue : les pas prédisent, le GPS corrige doucement
+      const r = name && D.routes[name]; if (!r) { S.route = null; S.s = null; S.wrong = false; return; }
+      if (S.route !== name) { S.route = name; S.s = null; S.hist = []; S.ah = []; S.cw = 0; S.dir = 1; S.wrong = false; S.lost = 0; }
+      const q = near(r.g, ll(), S.s), gate = clamp(Math.sqrt(S.a) * 1.6 + 16, 22, 50), ped = S.t - (S.ped || -99) < 9, dt = clamp(S.t - (S.st || S.t), 0, 20); S.st = S.t; S.off = q.off; S.total = q.total;
+      if (q.off > gate) { if (++S.lost > 5) S.s = null; return; } S.lost = 0;
+      if (S.s === null) { S.s = q.at; S.ps = S.a + 60; S.ah = []; }
+      else {
+        if (!ped && C.still < 8) { S.s += clamp(S.spd >= 0 ? S.spd : Math.hypot(S.vx, S.vy), 0, 1.9) * dt * S.dir; S.ps += dt * dt * .3 + dt * .6; }
+        const e = q.at - S.s, R = Math.max(S.acc, 7) ** 2 * (ped ? 9 : 5); if (Math.abs(e) > 3.2 * Math.sqrt(S.ps + S.acc * S.acc)) S.ps += 40;
+        const k = S.ps / (S.ps + R); S.s = clamp(S.s + e * k, 0, q.total); S.ps *= 1 - k;
+      }
+      S.ah.push([S.t, q.at]); while (S.t - S.ah[0][0] > 50) S.ah.shift();
+      if (S.crs !== null && S.crs !== undefined) { const u = S.s / q.total, A = alongAt(r.g, clamp(u - .004, 0, 1)), B = alongAt(r.g, clamp(u + .012, 0, 1)), b = Math.atan2((B[1] - A[1]) * kx(A[0]), (B[0] - A[0]) * M) * 180 / Math.PI, z = Math.abs(((S.crs - b) % 360 + 540) % 360 - 180); S.cw += ((z > 115 ? 1 : z < 70 ? -1 : 0) - S.cw) * .1; S.crs = null; }
+      const o = S.ah.filter(x => S.t - x[0] > 30), w = S.ah.filter(x => S.t - x[0] < 9);
+      if (o.length > 3 && w.length > 2) { const d = med(w) - med(o); const bad = !S.wrong && d < (S.cw > .3 ? -24 : S.cw > -.2 ? -56 : -90) - S.acc * .25 && C.still < 8 && S.t - (S.jump || -99) > 60; if (!bad) S.wt = 0; else if (!S.wt) S.wt = S.t; if (bad && S.t - S.wt > 9) { S.wrong = true; S.dir = -1; S.s = med(w); S.ps = 500; } else if (S.wrong && d > 6) { S.wrong = false; S.dir = 1; S.s = med(w); S.ps = 500; } }
+      if (!S.hist.length || S.t - S.hist[S.hist.length - 1][0] > 8) { S.hist.push([S.t, S.s]); if (S.hist.length > 60) S.hist.shift(); }
+      const h = S.hist[0], T = S.t - h[0], v = (S.s - h[1]) / T * 60; if (T > 75 && v > 30 && v < 125) { const w8 = clamp(T / 420, .25, 1); S.v = PACE * (1 - w8) + v * w8; }
+    }
+    function out() {
+      if (!S) return null; const on = S.s !== null && S.route, p = on ? alongAt(D.routes[S.route].g, S.s / S.total) : ll(), v = Math.hypot(S.vx, S.vy);
+      return { p, acc: Math.round(clamp(Math.sqrt(on ? Math.min(S.a, S.ps + 9) : S.a) * 1.15, 3, 1500)), src: S.src, on: !!on, s: on ? S.s : null, off: S.off, v: S.v, wrong: S.wrong, crs: v > .45 ? (Math.atan2(S.vx, S.vy) * 180 / Math.PI + 360) % 360 : null };
+    }
+    /* e : {t, p, acc, spd, crs} en secondes, degrés, mètres et m/s */
+    function fix(e, route) {
+      if (!S || e.t - (S.ped || -99) > 9) C.still = e.spd >= 0 && e.spd < .3 ? Math.min(60, C.still + (S ? clamp(e.t - S.t, 0, 5) : 0)) : 0;  // sans podomètre, la vitesse du GPS dit si l'on s'arrête
+      const acc = Math.max(4, e.acc || 30); C.raw = { p: e.p, acc, t: e.t };
+      if (!S || e.t - S.t > 120 || acc < 60 && Math.sqrt(S.a) > 250) { init(e, acc); snap(route); return out(); }
+      if (e.t < S.t - 1) return out(); if (acc > 150 && Math.sqrt(S.a) < 120 && e.t - S.seen < 90) return out();   // antenne lointaine : inutile tant qu'on sait mieux
+      predict(e.t); const zx = (e.p[1] - S.lo) * kx(S.la), zy = (e.p[0] - S.la) * M, R = acc * acc, dx = zx - S.x, dy = zy - S.y, sv = S.a + R;
+      if ((dx * dx + dy * dy) / sv > 11 && S.rej < 4) { S.rej++; return out(); }
+      if (S.rej >= 4) { init(e, acc); S.jump = e.t; snap(route); return out(); } S.rej = 0;
+      const k = S.a / sv, kv = S.b / sv; S.x += k * dx; S.y += k * dy; S.vx += kv * dx; S.vy += kv * dy; S.c -= kv * S.b; S.b *= 1 - k; S.a *= 1 - k;
+      if (e.spd > .4 && e.spd < 3 && e.crs >= 0) { const w = .3, a = e.crs * Math.PI / 180; S.vx += (Math.sin(a) * e.spd - S.vx) * w; S.vy += (Math.cos(a) * e.spd - S.vy) * w; }
+      const sp = Math.hypot(S.vx, S.vy); if (sp > 2.6) { S.vx *= 2.6 / sp; S.vy *= 2.6 / sp; }
+      S.a = Math.max(S.a, acc * acc * .12); S.seen = e.t; S.src = acc > 65 ? 'reseau' : 'gps'; S.acc = acc; S.spd = e.spd >= 0 ? e.spd : -1; S.crs = e.spd > .5 && e.crs >= 0 && acc < 40 ? e.crs : null; snap(route); return out();
+    }
+    /* d mètres marchés depuis le dernier appel ; hdg : cap de la boussole si connu */
+    function steps(t, d, hdg, route) {
+      if (!S || !(d >= 0) || d > 200) return out(); S.ped = t; const blind = t - S.seen > 6 || S.acc > 40;
+      if (S.s !== null && S.route) { S.s = clamp(S.s + d * S.dir, 0, S.total); S.ps += d * .35 + (d * .07) ** 2; if (!blind || !d) return out(); const p = alongAt(D.routes[S.route].g, S.s / S.total); S.x = (p[1] - S.lo) * kx(S.la); S.y = (p[0] - S.la) * M; }
+      else if (!blind || !d) return out();
+      else if (hdg !== null && hdg !== undefined && hdg >= 0) { const a = hdg * Math.PI / 180; S.x += Math.sin(a) * d; S.y += Math.cos(a) * d; } else { S.a += d * d * .5; return out(); }
+      S.t = Math.max(S.t, t); S.a += (d * .16) * (d * .16) + d * .4; S.src = 'pas'; return out();
+    }
+    return { fix, steps, out, reset() { S = null; } };
+  })();
+
+  /* ---------- suivi dans le métro : montée détectée, prochain arrêt, arrivée recalée ---------- */
+  const PASS = [['etoile', -600, 270], ['argentine', -600, 270], ['ternes', 0, 270], ['george v', -480, 270], ['franklin', -480, 270], ['clemenceau', -480, 270], ['concorde', -480, 270], ['tuileries', -480, 270], ['kleber', -480, 270], ['boissiere', -480, 270], ['iena', -480, 270], ['philippe du roule', -480, 270], ['passy', -180, 270], ['dupleix', -180, 270]];
+  const passes = (name, n) => { const k = nrm(name); return PASS.some(s => k.includes(s[0]) && n >= s[1] && n <= s[2]); };
+  function rideOf(id) {                                               // rame de l'étape : ligne, montée, descente
+    const g = C.guide || {}, R = { m11: ['11c', 'Jourdain', 'Belleville'], m2: ['2d', 'Belleville', 'Victor Hugo'], change: ['1v', 'Nation', 'Porte de Vincennes'] }[id] || (id === 'metro' ? [{ 2: '2n', 6: '6n', 9: '9m', 1: '1v' }[g.line || 2], g.sn || 'Victor Hugo', g.stop || 'Nation'] : null);
+    if (!R || !D.lines[R[0]]) return null; const L = D.lines[R[0]], ix = q => L.st.findIndex(s => nrm(s[0]) === nrm(q) || nrm(s[0]).includes(nrm(q))), a = ix(R[1]), b = ix(R[2]);
+    return a < 0 || b <= a ? null : { L, a, b, x0: L.st[a][1], x1: L.st[b][1] };
+  }
+  function rideTime(r, p) {                                           // position -> minutes depuis le début de la ligne
+    const q = along(r.L.g, p), f = q.cum / q.total, st = r.L.st; let i = 1; while (i < st.length - 1 && st[i][2] < f) i++;
+    const s = st[i - 1], e = st[i]; return { off: q.off, x: s[1] + (e[1] - s[1]) * clamp((f - s[2]) / Math.max(1e-6, e[2] - s[2]), 0, 1), m: Math.abs(q.cum - r.L.st[r.a][2] * q.total), fwd: f > r.L.st[r.a][2] };
+  }
+  function rideAuto(id) {                                             // note la montée sans appui, puis recale l'arrivée
+    const g = C.guide, r = rideOf(id), w = C.raw, n = C.now; if (!r) return;
+    const ok = w && Math.abs(C.wall - w.t) < 50 && w.acc < 700, q = ok ? rideTime(r, w.p) : null;
+    if (g.board == null) {
+      if (q && q.fwd && q.off < 180 + w.acc * .6 && q.m > 330 + w.acc * .7) g.board = n - Math.max(.5, q.x - r.x0);
+      else if (C.vehicle > 25) { const c = { m11: ['jourdain', '11'], m2: ['belleville', '2'], metro: [g.st, g.line || '2'] }[id], l = c && c[0] && D.sched[c[0]] ? departures(c[0], c[1], n - 6).filter(x => x.m <= n - .2) : []; g.board = l.length ? l[l.length - 1].m : n - .6; }
+      if (g.board != null) g.auto = 1;
+    } else if (q && q.fwd && w.acc < 260 && q.off < 200 + w.acc * .5 && w.t !== g.seen) { const e = n - (q.x - r.x0); g.seen = w.t; if (Math.abs(e - g.board) < 14) g.board += (e - g.board) * (w.acc < 90 ? .45 : .2); }
+  }
+  function stops(id, board) {                                         // prochain arrêt et nombre d'arrêts restants
+    const r = rideOf(id); if (!r) return null; const x = r.x0 + Math.max(0, C.now - board), l = r.L.st.slice(r.a + 1, r.b + 1).filter((s, i, z) => i === z.length - 1 || !passes(s[0], C.now)), k = l.filter(s => s[1] > x + .15);
+    const rest = k.length ? k : [l[l.length - 1]]; return { next: rest[0][0].replace(/ - /g, '-'), left: rest.length, dest: l[l.length - 1][0].replace(/ - /g, '-') };
+  }
 
   /* ---------- foule ---------- */
   const AVENUE = [[-300, 4], [-240, 20], [-180, 40], [-120, 64], [-75, 80], [-10, 100], [12, 100], [30, 84], [60, 55], [90, 34], [150, 14], [240, 5]];
@@ -308,9 +404,13 @@ function create(D) {
       v.trains = { line: '11', dir: DIRN[11], at: 'Jourdain', list: trainList('jourdain', '11', n) };
     }
     if (id === 'm11') { v.title = 'Ligne 11, direction Châtelet'; v.body = 'Deux arrêts : descendez à Belleville.'; v.target = PT.belleville; v.main = g.board == null ? 'On est dedans' : 'On est à Belleville'; v.trains = { line: '11', dir: DIRN[11], at: 'Jourdain', list: trainList('jourdain', '11', n) }; }
+    if (['m11', 'm2', 'metro', 'change'].includes(id)) {
+      const b = g.board != null ? g.board : C.preview ? { m11: -260, m2: -255, metro: 52, change: 84 }[id] : null, z = b === null ? null : stops(id, b);
+      if (z) { v.ride = z; v.kpi = [[String(z.left), z.left > 1 ? 'arrêts' : 'arrêt'], [z.next, 'prochain']]; if (z.left === 1 && id !== 'change') v.warn.push(`Descendez au prochain arrêt, ${z.dest}.`); }
+    }
     if (id === 'corr') { v.title = 'Changez à Belleville'; v.body = 'Suivez la ligne 2, direction Porte Dauphine.'; v.main = 'On est sur le quai'; v.target = PT.belleville; v.trains = { line: '2', dir: 'Porte Dauphine', at: 'Belleville', list: trainList('belleville', '2', n) }; }
     if (id === 'm2') {
-      const b = g.board; v.title = 'Ligne 2, direction Porte Dauphine'; v.body = 'Descendez à Victor Hugo, 16 arrêts plus loin. Le métro traverse Étoile sans s\'arrêter, c\'est prévu.'; v.target = PT.vh; v.main = b == null && !C.preview ? 'On est dedans' : 'On est à Victor Hugo';
+      const b = g.board; v.title = 'Ligne 2, direction Porte Dauphine'; v.body = 'Descendez à Victor Hugo. Le métro traverse Étoile sans s\'arrêter, c\'est prévu.'; v.target = PT.vh; v.main = b == null && !C.preview ? 'On est dedans' : 'On est à Victor Hugo';
       const s = b != null ? b : C.preview ? -255 : null; if (s !== null) { v.progress = clamp((n - s) / 22, 0, 1); v.count = { to: s + 22, label: 'avant Victor Hugo' }; } else v.trains = { line: '2', dir: 'Porte Dauphine', at: 'Belleville', list: trainList('belleville', '2', n) };
     }
     if (id === 'resto') {
@@ -323,6 +423,7 @@ function create(D) {
       v.count = toGo > 0 ? { to: lv, label: 'avant de partir' } : null; v.main = 'On part'; if (n > ch.latest) v.warn.push('Vous êtes en retard sur le mapping. Le feu de minuit reste jouable, sinon plan B avenue Foch.');
     }
     if (id === 'go') { const w = walkStep('aller'); v.title = w.turn.text; v.turn = w.turn; v.then = w.then; v.left = w.left; v.route = 'aller'; v.target = PT.controle; v.main = 'On est au contrôle'; v.kpi = [[mtr(w.left), 'à pied'], [hm(n + w.left / pace()), 'au contrôle'], [ch.margin !== null ? dur(ch.margin) : '', 'de marge']]; if (ch.margin !== null && ch.margin < 8) v.warn.push('Peu de marge avant le mapping : gardez un bon pas.'); }
+    if ((id === 'go' || id === 'back') && C.wrong && !C.preview) v.warn.push('Demi-tour : vous partez dans l\'autre sens.');
     if (id === 'gate') {
       const x = gate(), q = queueAt(n); v.target = x ? x.p : PT.foch; v.main = 'On est passés';
       if (!x || g.planb) { v.title = 'Plan B : avenue Foch'; v.body = 'Les entrées sont fermées. L\'avenue Foch donne sur l\'Arc de l\'autre côté : vous verrez le feu, pas le mapping. Sans contrôle, à 2 km.'; v.target = PT.foch; v.main = 'On y est'; }
@@ -361,11 +462,15 @@ function create(D) {
   function auto() {
     const g = C.guide; if (!g || C.preview) return null;
     const p = inParis() && !(C.acc && C.acc > 95) ? C.pos : null, id = g.leg, n = C.now, near = (q, d) => p && dist(p, q) < d;
+    if (id === 'rdv' || id === 'corr') { const nx = id === 'rdv' ? 'm11' : 'm2', r = rideOf(nx), w = C.raw; if (r && w && Math.abs(C.wall - w.t) < 50 && w.acc < 400 && n > -268) { const q = rideTime(r, w.p); if (q.fwd && q.off < 160 + w.acc * .5 && q.m > 380 + w.acc * .8 && !(id === 'rdv' && dist(w.p, PT.belleville) < 220)) return nx; } }
+    if (['m11', 'm2', 'metro', 'change'].includes(id)) rideAuto(id);
     if (IX[id] < IX.resto && near(PT.resto, 70)) return 'resto';
     if (id === 'rdv' && p && n > -266 && dist(p, PT.belleville) < 220) return 'corr';
     if (id === 'm11' && g.board != null && n > g.board + 2.4) return 'corr';
     if (id === 'm2' && g.board != null && n > g.board + 26 && near(PT.vh, 160)) return 'resto';
-    if (id === 'resto' && p && dist(p, PT.resto) > 130 && n > (C.log.resto ? C.log.resto.a : -230) + 20) return 'go';
+    if (id === 'resto' && p) {                                         // un seul point de travers ne vous fait pas sortir de table
+      if (dist(p, PT.resto) <= 130) g.out = null; else if (n > (C.log.resto ? C.log.resto.a : -230) + 20) { if (g.out == null) g.out = C.wall; else if (C.wall - g.out >= 35) return 'go'; }
+    }
     if (id === 'go' && (near(PT.controle, 45) || near([48.8696, 2.30221], 35))) return 'gate';
     if (id === 'gate' && p && side(p) > -95 && dist(p, PT.arc) < 1700 && p[1] > 2.299) return 'place';
     if (id === 'place' && (n >= -12 || (spotOptions()[0].inside && n > -20))) return 'show';
@@ -379,7 +484,7 @@ function create(D) {
   function move(to) {                                                // change d'étape et note les heures réelles
     const g = C.guide; if (!g) return; const n = Math.round(C.now * 10) / 10, from = g.leg;
     if (IX[to] > IX[from]) { const x = C.log[from] || (C.log[from] = { a: n }); x.b = n; C.log[to] = { a: n }; } else { delete C.log[from]; if (C.log[to]) delete C.log[to].b; }
-    g.leg = to; g.board = null; if (to === 'back') { g.st = null; pick(); } return g;
+    g.leg = to; g.board = null; g.auto = 0; g.out = null; g.seen = 0; if (to === 'back') { g.st = null; pick(); } return g;
   }
   const next = d => { const g = C.guide; if (!g) return null; let i = IX[g.leg] + d; if (LEGS[i] && LEGS[i].id === 'change' && g.direct) i += d; return i < 0 ? null : i >= LEGS.length ? 'fin' : LEGS[i].id; };
   function start(id) { C.log = {}; C.guide = { leg: id || startLeg() }; C.log[C.guide.leg] = { a: Math.round((C.guide.leg === 'resto' ? Math.min(C.now, -215) : C.now) * 10) / 10 }; if (IX[C.guide.leg] >= IX.back) pick(); return C.guide; }
@@ -442,7 +547,7 @@ function create(D) {
     }
     return out;
   }
-  return { C, D, PT, STATIONS, SPOTS, GATES, LEGS, IX, LEVEL, DIRN, hm, dur, mtr, dist, along, alongAt, walkMin, crowd, srcTxt, risk, riskTxt, riskWhy, closure, shutByName, departures, trainList, homeOptions, anyRoute, spotOptions, chain, view, auto, move, next, start, startLeg, pick, leg, legByClock, here, gpos, planned, inParis, nearby, latestLeave, arriveIfLeave, queueAt, avenue, troubles, trouble, trains, live, infoOf, score, lastTxt, nrm, digest, FEEDS, MIDNIGHT };
+  return { C, D, PT, STATIONS, SPOTS, GATES, LEGS, IX, LEVEL, DIRN, hm, dur, mtr, dist, along, alongAt, walkMin, crowd, srcTxt, risk, riskTxt, riskWhy, closure, shutByName, departures, trainList, homeOptions, anyRoute, spotOptions, chain, view, auto, move, next, start, startLeg, pick, leg, legByClock, here, gpos, planned, inParis, nearby, latestLeave, arriveIfLeave, queueAt, avenue, troubles, trouble, trains, live, infoOf, score, lastTxt, track, rideOf, stops, nrm, digest, FEEDS, MIDNIGHT };
 }
 root.N31Engine = { create };
 if (typeof module !== 'undefined' && module.exports) module.exports = { create };

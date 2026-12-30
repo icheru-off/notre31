@@ -6,22 +6,24 @@ const KEYS = { 2: '2n', 6: '6n', 9: '9m', 1: '1v' }, r1 = n => Math.round(n * 10
 const lvl = c => ({ n: c.n, t: E.LEVEL[c.n], src: E.srcTxt(c) }), rk = r => ({ t: E.riskTxt(r), why: E.riskWhy(r), k: r.k });
 const list = l => l.map(x => ({ m: x.m, t: x.t, w: Math.max(0, Math.floor(x.w)), rt: !!x.rt }));
 const feed = () => { C.live = feeds[C.now < -200 ? 'aller' : 'retour']; };
-function set(i) { C.now = i.now; C.wall = i.wall; C.preview = i.preview; C.pos = i.pos || null; C.acc = i.acc || 0; C.speed = i.speed || null; C.mode = i.mode || 'calme'; C.home = i.home || null; feed(); }
+function set(i) { C.now = i.now; C.wall = i.wall; C.preview = i.preview; C.pos = i.pos || null; C.acc = i.acc || 0; C.speed = i.speed || null; C.mode = i.mode || 'calme'; C.home = i.home || null; if (i.still != null) C.still = i.still; C.vehicle = i.vehicle || 0; C.wrong = !!i.wrong; feed(); }
 function out(moved) {
-  const v = E.view(), s = v.station, sp = v.spot, g = C.guide, dinner = v.dinner;
+  const v = E.view(); road = v.route; const s = v.station, sp = v.spot, g = C.guide, dinner = v.dinner;
   return {
     id: v.id, index: v.i, total: v.total, title: v.title, body: v.body, turn: v.turn, then: v.then, kpi: v.kpi, warn: v.warn, main: v.main, target: v.target, route: v.route,
     trains: v.trains ? { line: String(v.trains.line), dir: v.trains.dir, at: v.trains.at, list: list(v.trains.list) } : null,
     station: s ? { id: s.id, line: String(s.line), n: s.n, p: s.p, level: lvl(s.c), risk: rk(s.rk), last: E.lastTxt(s) } : null,
     spot: sp ? { id: sp.id, n: sp.n, p: sp.p, level: lvl(sp.c) } : null,
     dinner: dinner ? { since: dur(dinner.since), scen: dinner.scen, crowd: dinner.crowd, crowdN: dinner.crowdN, leave: dinner.leave, latest: dinner.latest, bill: dinner.bill } : null,
-    count: v.count, progress: v.progress == null ? null : v.progress, mood: v.mood, line: v.line ? String(v.line) : null,
+    count: v.count, progress: v.progress == null ? null : v.progress, mood: v.mood, ride: v.ride || null, line: v.line ? String(v.line) : null,
     chain: v.chain.map(x => ({ id: x.id, t: x.t, c: x.c, state: x.state, how: x.how || '', at: x.at, dur: x.dur || '', drift: Math.round(x.drift || 0) })),
     margin: v.margin == null ? null : Math.round(v.margin), homeAt: v.homeAt, leaveAt: v.leaveAt, latest: v.latest, now: hm(C.now), here: E.here(), real: !!E.inParis(), avenue: E.avenue(C.now),
     guide: !!g, board: g && g.board != null ? g.board : null, msg: (g && g.msg) || null, moved: moved || null, live: !!E.live(), liveAt: E.live() ? E.live().at : null,
     lines: { rdv: ['11c', '2d'], m11: ['11c', '2d'], corr: ['11c', '2d'], m2: ['2d'], back: [KEYS[s ? s.line : 2]], metro: [KEYS[v.line || 2]], change: ['1v'], home: ['1v'] }[v.id] || [],
   };
 }
+let road = null;
+const onRoad = () => C.guide && !C.preview && ['go', 'back'].includes(E.leg()) ? road : null;
 const ride = () => ['m11', 'm2', 'metro'].includes(E.leg());
 const opt = o => {
   if (!o.dep) return { id: o.id, line: String(o.line), n: o.n, p: o.p, why: o.why || '', level: { n: 1, t: '', src: '' }, risk: { t: '', why: '', k: 3 }, parts: [], dep: '', rt: false, dir: '', off: '', stop: '', end: '', homeM: 0, home: '', total: '', walk: '', last: '', shut: o.shut || 'Fermée.', trace: null, info: [], official: !!E.STATIONS[o.id] };
@@ -47,6 +49,8 @@ const api = {
   reports(l) { const mine = (C.reports || []).filter(r => r.mine && C.wall - r.t < 2700); C.reports = l.filter(r => !mine.some(m => m.id === r.id && Math.abs(m.t - r.t) < 120)).concat(mine); return true; },
   feed(i) { feeds[i.phase] = { at: i.at, stations: i.stations }; feed(); return true; },
   digest(i) { return E.digest(i.raw, i.phase, i.key, i.t); },
+  fix(i) { if (i.still != null) C.still = i.still; return E.track.fix({ t: i.t, p: i.p, acc: i.acc, spd: i.spd, crs: i.crs }, onRoad()); },
+  steps(i) { return E.track.steps(i.t, i.d, i.hdg, onRoad()); },
   phase() { return C.now < -200 ? 'aller' : 'retour'; },
   sources(p) { return Object.keys(E.FEEDS[p]).map(k => ({ key: k, id: E.FEEDS[p][k][0] })); },
   trains(i) { return i.keys.map(k => ({ line: String(D.lines[k].line), t: E.trains(k, i.now).map(t => { const q = E.alongAt(D.lines[k].g, Math.min(1, t.f + .0035)); return [t.p[0], t.p[1], q[0], q[1]]; }) })); },

@@ -37,6 +37,18 @@ jobs:
           xcrun simctl status_bar $D override --time 2026-12-31T21:52:00.000+00:00 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           xcodebuild -project Notre31.xcodeproj -scheme Notre31 -destination "id=$D" -derivedDataPath build/sim -resultBundlePath out/result.xcresult CODE_SIGNING_ALLOWED=NO test > test.log 2>&1 || { grep -E "error:|failed|Fatal|crash" test.log | sort -u | cut -c1-320 | head -60; false; }
           grep -E "Test Case.*(passed|failed)|Executed" test.log | tail -30
+      - name: Deux iPhone reliés
+        continue-on-error: true
+        run: |
+          cd ios && mkdir -p out/shots && APP=$(find build/sim/Build/Products -name Notre31.app -maxdepth 3 | head -1)
+          T=$(xcrun simctl list devices -j | python3 -c "import json,sys,os;d=json.load(sys.stdin)['devices'];print([x['deviceTypeIdentifier']+' '+k for k,v in d.items() for x in v if x['udid']==os.environ['UDID']][0])")
+          B=$(xcrun simctl create N31B $T); xcrun simctl boot $B; xcrun simctl bootstatus $B -b > /dev/null; xcrun simctl terminate $UDID fr.fixitservice.notre31 || true
+          for x in $UDID $B; do xcrun simctl install $x "$APP"; xcrun simctl privacy $x grant location fr.fixitservice.notre31; done
+          xcrun simctl location $UDID set 48.86990,2.30090; xcrun simctl location $B set 48.87020,2.30130
+          for x in $UDID $B; do xcrun simctl launch $x fr.fixitservice.notre31 -n31reset -n31preview -130 -n31duo; done
+          sleep 25; xcrun simctl io $UDID screenshot out/shots/13-duo-a.png; xcrun simctl io $B screenshot out/shots/13-duo-b.png
+          for x in $UDID $B; do xcrun simctl spawn $x log show --last 1m --style compact --predicate 'process == "Notre31"' 2>/dev/null | grep -iE "n31|MCNearby|MCSession|bonjour|denied" | cut -c1-220 | tail -12; done
+          xcrun simctl terminate $B fr.fixitservice.notre31; sleep 12; xcrun simctl io $UDID screenshot out/shots/13-duo-perdu.png
       - name: Captures
         if: always()
         run: |

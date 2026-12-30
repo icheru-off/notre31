@@ -2,35 +2,19 @@ import CoreLocation
 import Foundation
 import UserNotifications
 
-/// Position : en continu pendant le guidage, même écran verrouillé. Rien ne quitte le téléphone.
-@MainActor final class LocationService: NSObject, CLLocationManagerDelegate {
-    private let m = CLLocationManager()
-    var fix: CLLocation?
-    var onFix: ((CLLocation) -> Void)?
-    private(set) var running = false
-    override init() { super.init(); m.delegate = self; m.activityType = .otherNavigation; m.desiredAccuracy = kCLLocationAccuracyBest; m.distanceFilter = 5; m.pausesLocationUpdatesAutomatically = false }
-    var status: CLAuthorizationStatus { m.authorizationStatus }
-    var allowed: Bool { status == .authorizedWhenInUse || status == .authorizedAlways }
-    var background = false { didSet { guard background != oldValue else { return }; configure() } }
-    var precise = true { didSet { guard precise != oldValue else { return }; m.desiredAccuracy = precise ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters; m.distanceFilter = precise ? 5 : kCLDistanceFilterNone } }
-    private func configure() { m.allowsBackgroundLocationUpdates = background && allowed; m.showsBackgroundLocationIndicator = false }
-    func start() { if status == .notDetermined { m.requestWhenInUseAuthorization(); return }; guard allowed else { return }; configure(); m.startUpdatingLocation(); running = true }
-    func stop() { m.stopUpdatingLocation(); running = false }
-    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { MainActor.assumeIsolated { if allowed { start() } } }
-    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations l: [CLLocation]) {
-        guard let x = l.last, x.horizontalAccuracy >= 0, x.horizontalAccuracy < 200, abs(x.timestamp.timeIntervalSinceNow) < 60 else { return }
-        MainActor.assumeIsolated { fix = x; onFix?(x) }
-    }
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { /* métro, tunnel : on garde le dernier point */ }
-}
-
 /// Notifications locales, programmées à l'avance : elles partent même si l'app est fermée.
 @MainActor final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifier()
     private let c = UNUserNotificationCenter.current()
     private var planned: [String: Int] = [:]
     func prepare() { c.delegate = self }
-    func ask() { c.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+    /// La veille et le jour même : rappels avant le départ.
+    func remind() {
+        for (id, m, t, b) in [("avant", -345.0, "Le grand soir", "Chargez vos téléphones et enregistrez votre maison dans Infos."), ("go", -275, "On y va ?", "Ouvrez l'app : la soirée démarre toute seule.")] {
+            let d = Date(timeIntervalSince1970: midnight + m * 60); if d > .now { post("jour." + id, t, b, d) }
+        }
+    }
+    func ask() { c.requestAuthorization(options: [.alert, .sound]) { ok, _ in if ok { Task { @MainActor in Notifier.shared.remind() } } } }
     func now(_ id: String, _ title: String, _ body: String, urgent: Bool = false) { post("now." + id, title, body, nil, urgent) }
     private func post(_ id: String, _ title: String, _ body: String, _ at: Date?, _ urgent: Bool = false) {
         let n = UNMutableNotificationContent(); n.title = title; n.body = body; n.sound = .default; n.threadIdentifier = "soiree"; n.relevanceScore = urgent ? 1 : 0.6
@@ -50,8 +34,8 @@ import UserNotifications
         if !drop.isEmpty { c.removePendingNotificationRequests(withIdentifiers: drop.map { "plan." + $0 }); drop.forEach { planned[$0] = nil } }
         for (id, m, t, b) in want where m > night.minute + 0.3 { let k = Int(m.rounded()); if let o = planned[id], abs(o - k) < 2 { continue }; planned[id] = k; post("plan." + id, t, b, night.date(m)) }
     }
-    func clear() { c.removeAllPendingNotificationRequests(); planned = [:] }
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { n.request.identifier.hasPrefix("plan.") ? [.banner, .sound] : [] }
+    func clear() { c.removePendingNotificationRequests(withIdentifiers: planned.keys.map { "plan." + $0 }); planned = [:] }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { n.request.identifier.hasPrefix("plan.") || n.request.identifier.hasPrefix("jour.") ? [.banner, .sound] : [] }
 }
 
 /// Métros en direct : le site d'abord, sinon Transitous directement.

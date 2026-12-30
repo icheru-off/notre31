@@ -2,7 +2,7 @@ import XCTest
 @testable import Notre31
 
 @MainActor final class EngineTests: XCTestCase {
-    private func input(_ m: Double, preview: Bool = true, pos: [Double]? = nil) -> Input { Input(now: m, wall: midnight + m * 60, preview: preview, pos: pos, acc: 10, speed: nil, mode: "calme", home: [48.846, 2.409]) }
+    private func input(_ m: Double, preview: Bool = true, pos: [Double]? = nil) -> Input { Input(now: m, wall: midnight + m * 60, preview: preview, pos: pos, acc: 10, speed: nil, mode: "calme", home: [48.846, 2.409], still: nil, vehicle: 0, wrong: false) }
 
     func testEveryMinute() throws {
         let e = try XCTUnwrap(Engine()); var seen = Set<String>()
@@ -38,6 +38,19 @@ import XCTest
         _ = tick(73, g.pts["nation"]); if hist.last == "metro" { next() }; _ = tick(78, g.pts["vincennes"]); if hist.last == "change" { next() }
         XCTAssertEqual(hist, ["rdv", "m11", "corr", "m2", "resto", "go", "gate", "place", "show", "back", "metro", "change", "home"])
         XCTAssertEqual(tick(95, [48.846, 2.409]).moved, "fin"); XCTAssertNil(e.lastError)
+    }
+    /// GPS volontairement mauvais : la position filtrée doit rester au moins deux fois plus près de la vérité.
+    func testTracker() throws {
+        let e = try XCTUnwrap(Engine()); struct F: Encodable { let route: String; let f: Double }; struct R: Encodable { let t, acc, spd, crs: Double; let p: [Double]; let still: Double? }; struct W: Encodable { let t, d: Double; let hdg: Double? }
+        _ = e.raw("state", input(-130, preview: false, pos: [48.87, 2.2841])); let _: NightView = try XCTUnwrap(e.call("start")); while true { let v: NightView = e.call("state", input(-129, preview: false, pos: [48.8698, 2.2855]))!; if v.id == "go" { break }; let _: NightView = e.call("next")! }
+        var raw: [Double] = [], out: [Double] = [], ex = 0.0, ey = 0.0; var g = SystemRandomNumberGenerator()
+        func n() -> Double { (0..<6).map { _ in Double.random(in: -1...1, using: &g) }.reduce(0, +) / 1.41 }
+        for i in 0..<900 {
+            let t = midnight - 129 * 60 + Double(i), p: [Double] = e.call("path", F(route: "aller", f: 0.02 + Double(i) * 1.23 / 1800))!; ex = ex * 0.95 + n() * 4; ey = ey * 0.95 + n() * 4
+            if i % 3 == 0 { let _: Fixed? = e.call("steps", W(t: t, d: 3.69, hdg: nil)) }
+            let q = [p[0] + ey / 111_195, p[1] + ex / 73_140]; if let o: Fixed = e.call("fix", R(t: t, acc: 14, spd: 1.2, crs: -1, p: q, still: 0)), i > 30 { raw.append(q.coord.distance(p.coord)); out.append(o.p.coord.distance(p.coord)) }
+        }
+        let a = raw.sorted()[raw.count / 2], b = out.sorted()[out.count / 2]; print("N31 GPS brut \(a) m, filtré \(b) m"); XCTAssertLessThan(b, a / 1.6)
     }
     func testClosureSwitchesStation() throws {
         let e = try XCTUnwrap(Engine()); _ = e.raw("state", input(14, preview: false, pos: [48.87006, 2.301])); let v: NightView = try XCTUnwrap(e.call("start")); XCTAssertEqual(v.station?.id, "victorhugo")

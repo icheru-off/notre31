@@ -13,6 +13,7 @@ struct NowView: View {
                     Button("Commencer la soirée") { night.start() }.buttonStyle(BigButton(tall: true)).padding(.top, 8).accessibilityIdentifier("start")
                 }.padding(.bottom, 26)
             }
+            if night.home == nil, !v.guide, night.position != nil { HomeCard().padding(.bottom, 22) }
             NightLine(index: v.index, total: v.total, progress: v.progress ?? 0.5).animation(.spring(duration: 0.8), value: v.index).padding(.horizontal, -8).padding(.bottom, 20)
             hero
             ForEach(v.warn, id: \.self) { WarnNote(t: $0).padding(.top, 14) }
@@ -24,8 +25,9 @@ struct NowView: View {
                 if guiding { Button(v.main) { night.main() }.buttonStyle(BigButton()).accessibilityIdentifier("main") }
                 if let t = v.target { PlansButton(p: t).frame(maxWidth: guiding ? 142 : .infinity) }
             }.padding(.top, 20)
-            HStack(spacing: 26) {
-                if v.index > 0, guiding { Button("Étape précédente") { night.back() }.foregroundStyle(Color.brume) }
+            HStack(spacing: 20) {
+                if v.index > 0, guiding { Button("Retour") { night.back() }.foregroundStyle(Color.brume) }
+                Button("Se retrouver") { night.duoOpen = true }.foregroundStyle(Color.or).accessibilityIdentifier("duo")
                 Button("Un imprévu ?") { night.openTroubles() }.foregroundStyle(Color.lanterne).accessibilityIdentifier("trouble")
             }.font(.text(17)).underline().frame(maxWidth: .infinity, minHeight: 48).padding(.top, 8)
             if let t = v.trains { TrainsRow(t: t).padding(.top, 20) }
@@ -108,6 +110,18 @@ struct NowView: View {
     }
 }
 
+/// Avant de partir : une seule question, sinon le guidage s'arrête à la dernière station.
+struct HomeCard: View {
+    @Environment(Night.self) private var night
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Vous êtes à la maison ?").font(.display(18))
+            Text("Enregistrez-la maintenant : l'app vous ramènera jusqu'à la porte et saura que vous êtes rentrés.").foregroundStyle(Color.brume).fixedSize(horizontal: false, vertical: true)
+            Button("Oui, c'est ici") { if let p = night.position { night.home = p; night.say("Maison enregistrée sur ce téléphone"); night.buzz(.success) } }.buttonStyle(BigButton(ghost: true)).accessibilityIdentifier("setHome")
+        }.card()
+    }
+}
+
 struct TroubleView: View {
     @Environment(Night.self) private var night
     @Environment(\.openURL) private var open
@@ -122,7 +136,7 @@ struct TroubleView: View {
             case .solution(let s):
                 Text(s.body).fixedSize(horizontal: false, vertical: true)
                 ForEach(s.opts) { o in Button { if let u = URL(string: "https://maps.apple.com/?daddr=\(o.p[0]),\(o.p[1])&dirflg=w") { open(u) } } label: { HStack { VStack(alignment: .leading) { Text(o.n).font(.display(17)); Text(o.sub).font(.text(16)).foregroundStyle(Color.brume) }; Spacer(); Image(systemName: "arrow.triangle.turn.up.right.circle.fill").font(.system(size: 26)).foregroundStyle(Color.or) }.padding(16).background(Color.carte2, in: RoundedRectangle(cornerRadius: 18)) }.buttonStyle(.plain) }
-                if s.share { ShareSpot() }
+                if s.share { Button("Retrouver l'autre iPhone") { night.duoOpen = true }.buttonStyle(BigButton()); ShareSpot() }
                 if let t = s.tel, let u = URL(string: "tel:\(t)") { Button("Appeler Mr Zhang") { open(u) }.buttonStyle(BigButton(ghost: true)) }
                 Button(night.guiding ? "Reprendre le guidage" : "Fermer") { night.sheet = nil }.buttonStyle(BigButton())
             }

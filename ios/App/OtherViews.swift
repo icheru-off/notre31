@@ -85,7 +85,8 @@ struct InfoView: View {
             Text(night.home != nil ? "Enregistrée sur ce téléphone, nulle part ailleurs." : "Chez vous, appuyez ici avant de partir : le guidage ira jusqu'à la porte.")
             Button(night.home != nil ? "Effacer ma maison" : "Je suis à la maison") { if night.home != nil { night.home = nil; night.say("Maison effacée") } else if let p = night.position { night.home = p; night.say("Maison enregistrée sur ce téléphone") } else { night.location.start(); night.say("Activez d'abord votre position.") } }.buttonStyle(BigButton(ghost: true)).padding(.top, 12)
             Sub("Si vous vous perdez")
-            Text("Rendez-vous devant la bouche de métro Victor Hugo. Le réseau peut tomber à minuit : retenez-le.")
+            Text("Rendez-vous devant la bouche de métro Victor Hugo. Le réseau peut tomber à minuit : retenez-le. Vos deux iPhone peuvent aussi se retrouver sans réseau.")
+            Button(Duo.shared.paired == nil ? "Relier nos deux iPhone" : "Retrouver l'autre iPhone") { night.duoOpen = true }.buttonStyle(BigButton()).padding(.top, 12)
             ShareSpot().padding(.top, 12)
             Sub("Au contrôle")
             item("Interdit :", "verre, alcool, parfum et aérosols, objets coupants, pétards, vélo, trottinette."); item("Prenez :", "petit sac, batterie externe, gants. Il fera autour de 4 °C.")
@@ -96,13 +97,14 @@ struct InfoView: View {
             Sub("En cas de souci")
             HStack(spacing: 8) { ForEach([("112", "Urgences"), ("17", "Police"), ("15", "Samu"), ("3117", "Métro")], id: \.0) { n, t in Button { if let u = URL(string: "tel:\(n)") { open(u) } } label: { VStack(spacing: 0) { Text(n).font(.display(18)); Text(t).font(.text(14)).foregroundStyle(Color.brume) }.frame(maxWidth: .infinity, minHeight: 64).background(Color.carte2, in: RoundedRectangle(cornerRadius: 16)) }.buttonStyle(.plain) } }
             Sub("L'app")
-            item("Position :", night.location.allowed ? night.location.fix.map { "active, précision \(Int($0.horizontalAccuracy)) m" } ?? "autorisée, recherche en cours" : "inactive")
+            item("Position :", night.location.allowed ? night.me.map { "active, à \(Int($0.acc)) m près" + ($0.on ? ", calée sur la rue" : "") + (night.location.blurred ? ". Activez « Position exacte » dans Réglages." : "") } ?? "autorisée, recherche en cours" : "inactive")
             item("Vitesse de marche :", night.speed.map { String(format: "%.1f km/h, mesurée", $0 * 0.06).replacingOccurrences(of: ".", with: ",", range: nil) } ?? "4,4 km/h, puis la vôtre dès que vous marchez")
             item("Métros :", night.view?.live == true ? "en direct" : "horaires prévus du 31"); item("Sans réseau :", "tout le calcul se fait dans l'iPhone. Seul le fond de carte a besoin d'internet.")
             item("Fermetures :", "le risque part des cinq derniers réveillons, puis change en direct selon les annonces, les retards, les trous entre métros, les stations voisines et vos signalements."); item("Affluence :", "aucune source publique ne la mesure en direct. L'app l'estime, puis vos signalements la corrigent.")
             VStack(spacing: 10) {
                 if !night.location.allowed { Button("Activer ma position") { if night.location.status == .denied { if let u = URL(string: UIApplication.openSettingsURLString) { open(u) } } else { night.location.start() } }.buttonStyle(BigButton()) }
                 Button(night.preview != nil ? "Quitter l'aperçu" : "Essayer l'app à une autre heure") { if night.preview != nil { night.leavePreview() } else { night.enterPreview() } }.buttonStyle(BigButton(ghost: true))
+                Button("Consignes à voix haute : \(night.voice ? "activées" : "coupées")") { night.voice.toggle() }.buttonStyle(BigButton(ghost: true)).accessibilityIdentifier("voice")
                 Button("Animations : \(night.effects ? "activées" : "coupées, batterie préservée")") { night.effects.toggle() }.buttonStyle(BigButton(ghost: true))
             }.padding(.top, 14)
             Sub("Sources")

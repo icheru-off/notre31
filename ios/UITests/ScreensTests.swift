@@ -12,7 +12,7 @@ final class ScreensTests: XCTestCase {
 
     func test1Previews() {
         var app = launch([]); sleep(3); snap("01-accueil"); if app.buttons["skip"].exists { app.buttons["skip"].tap(); sleep(3) }; snap("02-apercu")
-        for (i, m) in ["-262", "-170", "-122", "-95", "-70", "-30", "4", "28", "60", "92"].enumerated() { app = launch(["-n31preview", m]); sleep(3); snap(String(format: "03-%02d-etape", i)) }
+        for (i, m) in ["-262", "-248", "-122", "-95", "4", "28", "60"].enumerated() { app = launch(["-n31preview", m]); sleep(3); snap(String(format: "03-%02d-etape", i)) }
         for t in ["spot", "home", "info"] { app = launch(["-n31preview", t == "spot" ? "-105" : "12", "-n31tab", t]); sleep(4); snap("04-\(t)"); app.swipeUp(); sleep(1); snap("04-\(t)-bas") }
         XCTAssertTrue(app.exists)
     }
@@ -22,15 +22,33 @@ final class ScreensTests: XCTestCase {
     /// Vraie soirée avec horloge décalée : Live Activity, Dynamic Island, écran verrouillé.
     func test3LiveActivity() {
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for (i, x) in [("-170", "48.87007,2.28410"), ("-126", "48.86950,2.28640"), ("-28", "48.8714,2.30235"), ("22", "48.86990,2.30090"), ("55", "48.8784,2.3200")].enumerated() {
+        for (i, x) in [("-170", "48.87007,2.28410"), ("-126", "48.86950,2.28640"), ("22", "48.86990,2.30090")].enumerated() {
             let app = launch(["-n31now", x.0, "-n31pos", x.1]); alerts(); let s = app.buttons["start"]; XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap(); sleep(1); alerts(); sleep(3); snap("06-\(i)-app")
-            if x.0 == "55" { app.swipeUp(); if app.buttons["main"].exists { app.buttons["main"].tap() }; sleep(1) }
             XCUIDevice.shared.press(.home); sleep(3); snap("06-\(i)-ile")
             sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("06-\(i)-ile-ouverte")
             XCUIDevice.shared.press(.home); sleep(1)
-            if i == 0 || i == 1 || i == 3 { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); if i == 0 { snap("06-0-demande") }; for t in ["Autoriser", "Allow", "Toujours autoriser", "Always Allow"] where sb.buttons[t].exists { sb.buttons[t].tap(); sleep(2); break }; snap("06-\(i)-verrouille"); XCUIDevice.shared.press(.home); sleep(1) }
+            if i < 2 { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2); if i == 0 { snap("06-0-demande") }; for t in ["Autoriser", "Allow", "Toujours autoriser", "Always Allow"] where sb.buttons[t].exists { sb.buttons[t].tap(); sleep(2); break }; snap("06-\(i)-verrouille"); XCUIDevice.shared.press(.home); sleep(1) }
             app.activate(); sleep(1); XCTAssertEqual(app.state, .runningForeground); app.terminate(); sleep(1)
         }
+    }
+    private func at(_ la: Double, _ lo: Double, _ acc: Double = 8) { XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: .init(latitude: la, longitude: lo), altitude: 40, horizontalAccuracy: acc, verticalAccuracy: 8, timestamp: Date())) }
+    /// Le bouton en haut à droite doit centrer sur la vraie position, même en aperçu et même loin de Paris.
+    func test7Recenter() {
+        for (i, p) in [(48.8462, 2.4094), (48.3830, 2.8990)].enumerated() {
+            at(p.0, p.1); let app = launch(["-n31preview", "-170"]); alerts(); at(p.0, p.1); sleep(3); snap("10-\(i)-avant")
+            let b = app.buttons["recenter"]; XCTAssertTrue(b.waitForExistence(timeout: 5)); XCTAssertTrue(b.isHittable, "bouton recouvert"); b.tap()
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Vous êtes ici'")).firstMatch.waitForExistence(timeout: 3)); sleep(3); snap("10-\(i)-centre")
+            b.tap(); sleep(2); snap("10-\(i)-trajet"); app.terminate()
+        }
+    }
+    /// Le 31 après 19:10, ouvrir l'app suffit.
+    func test8AutoStart() { at(48.8752, 2.3893); let app = launch(["-n31now", "-272", "-n31auto"]); alerts(); sleep(4); snap("11-depart"); XCTAssertFalse(app.buttons["start"].exists); XCTAssertTrue(app.buttons["main"].waitForExistence(timeout: 3)) }
+    /// Dans le métro, positions floues des stations : montée et arrêts sans aucun appui.
+    func test9Metro() {
+        at(48.8721, 2.3771); let app = launch(["-n31now", "-256"]); alerts(); let s = app.buttons["start"]; XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap(); sleep(1); alerts(); sleep(3); snap("12-0-quai")
+        for (i, p) in [(48.8777, 2.3706), (48.8820, 2.3703), (48.8844, 2.3602), (48.8837, 2.3495)].enumerated() { at(p.0, p.1, 120); sleep(9); snap("12-\(i + 1)-metro") }
+        XCTAssertTrue(app.staticTexts["prochain"].exists); XCUIDevice.shared.press(.home); sleep(2); snap("12-6-ile")
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.028)).press(forDuration: 1.3); sleep(2); snap("12-7-ile-ouverte")
     }
     /// Téléphone rangé : la position continue d'arriver et l'île se met à jour toute seule.
     func test6Background() {

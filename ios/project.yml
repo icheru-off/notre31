@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     GENERATE_INFOPLIST_FILE: NO
@@ -46,7 +46,11 @@ targets:
         UIRequiresFullScreen: true
         UIUserInterfaceStyle: Dark
         UIStatusBarStyle: UIStatusBarStyleLightContent
-        UIBackgroundModes: [location]
+        UIBackgroundModes: [location, audio]
+        NSMotionUsageDescription: Vos pas font avancer la position quand le GPS faiblit entre les immeubles, et l'app reconnaît le métro toute seule.
+        NSLocalNetworkUsageDescription: Pour relier vos deux iPhone directement, même sans réseau, et vous retrouver dans la foule.
+        NSBonjourServices: [_n31-duo._tcp, _n31-duo._udp]
+        NSNearbyInteractionUsageDescription: Pour mesurer la distance entre vos deux iPhone et vous retrouver.
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         NSLocationWhenInUseUsageDescription: Pour vous guider du restaurant jusqu'à la maison. Votre position reste sur ce téléphone.
