@@ -173,7 +173,7 @@ enum Tab: String, CaseIterable, Identifiable {
             var last = Date.now
             while !Task.isCancelled, let self, self.playing, let p = self.preview {
                 let d = min(0.2, Date.now.timeIntervalSince(last)); last = .now
-                let k = ["resto": 9.0, "rdv": 4, "show": 2.2, "place": 7][self.view?.id ?? ""] ?? 2.6
+                let pace: [String: Double] = ["resto": 9, "rdv": 4, "show": 2.2, "place": 7], k: Double = pace[self.view?.id ?? ""] ?? 2.6
                 self.preview = min(108, p + d * k); self.tick(); if self.preview! >= 108 { self.playing = false }
                 try? await Task.sleep(for: .milliseconds(90))
             }

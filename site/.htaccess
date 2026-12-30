@@ -1,0 +1,27 @@
+Options -Indexes
+DirectoryIndex index.html
+AddDefaultCharset utf-8
+<IfModule mod_mime.c>
+  AddType application/x-protobuf .pbf
+  AddType application/manifest+json .webmanifest
+  AddType font/woff2 .woff2
+  AddType text/javascript .js
+</IfModule>
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^(?!\.well-known/)(.*)$ https://%{HTTP_HOST}/$1 [R=302,L]
+  RewriteRule ^cache/ - [F,L]
+</IfModule>
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow"
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  <FilesMatch "(sw\.js|index\.html|app\.js|engine\.js|fx\.js|app\.css|data\.js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/json application/x-protobuf application/manifest+json
+</IfModule>
